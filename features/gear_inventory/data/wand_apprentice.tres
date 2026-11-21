@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="GearItemResource" format=3]
+
+[ext_resource type="Script" path="res://shared/models/gear_item_resource.gd" id="1_gear"]
+
+[resource]
+script = ExtResource("1_gear")
+id = &"wand_apprentice"
+display_name = "Apprentice Wand"
+slot = 0
+bonus_health = 0
+bonus_spell_power = 5.0
+bonus_defence = 0.0
+cast_speed_multiplier = 1.0

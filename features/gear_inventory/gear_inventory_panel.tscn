@@ -1,0 +1,152 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://features/gear_inventory/gear_inventory_panel.gd" id="1_panel"]
+[ext_resource type="Texture2D" path="res://assets/sprites/gear_icons_sheet.png" id="2_icons"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_preview"]
+resource_local_to_scene = true
+atlas = ExtResource("2_icons")
+region = Rect2(0, 0, 64, 64)
+
+[node name="GearInventoryPanel" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_panel")
+
+[node name="SafeMargin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 24
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 24
+
+[node name="MainLayout" type="VBoxContainer" parent="SafeMargin"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="HeaderRow" type="HBoxContainer" parent="SafeMargin/MainLayout"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="TitleLabel" type="Label" parent="SafeMargin/MainLayout/HeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Gear Loadout & Buildcraft"
+autowrap_mode = 3
+
+[node name="GearIconRect" type="TextureRect" parent="SafeMargin/MainLayout/HeaderRow"]
+custom_minimum_size = Vector2(64, 64)
+layout_mode = 2
+texture = SubResource("AtlasTexture_preview")
+stretch_mode = 5
+
+[node name="ContentColumns" type="HBoxContainer" parent="SafeMargin/MainLayout"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 16
+
+[node name="SlotsColumn" type="VBoxContainer" parent="SafeMargin/MainLayout/ContentColumns"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 12
+
+[node name="WeaponSlotButton" type="Button" parent="SafeMargin/MainLayout/ContentColumns/SlotsColumn"]
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+text = "Wand / Staff"
+clip_text = true
+text_overrun_behavior = 3
+
+[node name="RobeSlotButton" type="Button" parent="SafeMargin/MainLayout/ContentColumns/SlotsColumn"]
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+text = "Robe"
+clip_text = true
+text_overrun_behavior = 3
+
+[node name="HatSlotButton" type="Button" parent="SafeMargin/MainLayout/ContentColumns/SlotsColumn"]
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+text = "Hat"
+clip_text = true
+text_overrun_behavior = 3
+
+[node name="UnequipSlotButton" type="Button" parent="SafeMargin/MainLayout/ContentColumns/SlotsColumn"]
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+text = "Unequip Slot"
+clip_text = true
+text_overrun_behavior = 3
+
+[node name="ItemsColumn" type="VBoxContainer" parent="SafeMargin/MainLayout/ContentColumns"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.4
+theme_override_constants/separation = 10
+
+[node name="SlotHeaderLabel" type="Label" parent="SafeMargin/MainLayout/ContentColumns/ItemsColumn"]
+layout_mode = 2
+text = "Wand / Staff (Owned)"
+autowrap_mode = 3
+
+[node name="ItemListScroll" type="ScrollContainer" parent="SafeMargin/MainLayout/ContentColumns/ItemsColumn"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="ItemListContainer" type="VBoxContainer" parent="SafeMargin/MainLayout/ContentColumns/ItemsColumn/ItemListScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="EquipSelectedButton" type="Button" parent="SafeMargin/MainLayout/ContentColumns/ItemsColumn"]
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+text = "Equip Selected"
+clip_text = true
+text_overrun_behavior = 3
+
+[node name="StatsColumn" type="VBoxContainer" parent="SafeMargin/MainLayout/ContentColumns"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="StatsHeaderLabel" type="Label" parent="SafeMargin/MainLayout/ContentColumns/StatsColumn"]
+layout_mode = 2
+text = "Mage Stats"
+autowrap_mode = 3
+
+[node name="HealthStatLabel" type="Label" parent="SafeMargin/MainLayout/ContentColumns/StatsColumn"]
+layout_mode = 2
+text = "Health: 135"
+autowrap_mode = 3
+
+[node name="SpellPowerStatLabel" type="Label" parent="SafeMargin/MainLayout/ContentColumns/StatsColumn"]
+layout_mode = 2
+text = "Spell Power: 18.0"
+autowrap_mode = 3
+
+[node name="DefenceStatLabel" type="Label" parent="SafeMargin/MainLayout/ContentColumns/StatsColumn"]
+layout_mode = 2
+text = "Defence: 6.0"
+autowrap_mode = 3
+
+[node name="CastSpeedStatLabel" type="Label" parent="SafeMargin/MainLayout/ContentColumns/StatsColumn"]
+layout_mode = 2
+text = "Cast Speed: 1.05x"
+autowrap_mode = 3
+
+[node name="DeltaPreviewLabel" type="Label" parent="SafeMargin/MainLayout/ContentColumns/StatsColumn"]
+layout_mode = 2
+size_flags_vertical = 3
+text = "Delta: HP +0 | SP +0.0 | DEF +0.0 | SPD +0.00x"
+autowrap_mode = 3

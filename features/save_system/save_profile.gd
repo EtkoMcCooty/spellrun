@@ -4,7 +4,7 @@ extends Resource
 ## Versioned offline save profile matching docs/ARCHITECTURE.md Section 3.3.
 
 const SCHEMA_VERSION: int = 1
-const STARTER_GEAR_IDS: Array[String] = ["wand_apprentice", "robe_initiate", "hat_novice"]
+const STARTER_GEAR_IDS: Array[String] = GearItemResource.STARTER_GEAR_IDS
 const STARTER_SPELL_IDS: Array[String] = ["firebolt", "frost_shard"]
 const STARTER_STAGE: int = 1
 const MAX_SAFE_JSON_INT: int = 9007199254740991
@@ -132,7 +132,7 @@ static func _sanitise_equipped_gear(
 		owned_set[owned_id] = true
 	var slots_dict: Dictionary = raw_slots
 	for raw_key: Variant in slots_dict:
-		var slot_id: int = _parse_slot_key(raw_key)
+		var slot_id: int = GearItemResource.parse_slot_key(raw_key)
 		if not GearItemResource.is_valid_slot(slot_id):
 			continue
 		var raw_gear: Variant = slots_dict[raw_key]
@@ -143,24 +143,6 @@ static func _sanitise_equipped_gear(
 			continue
 		sanitised[slot_id] = gear_id
 	return sanitised
-
-
-static func _parse_slot_key(raw_key: Variant) -> int:
-	if raw_key is int:
-		return raw_key as int
-	if raw_key is float:
-		var num: float = raw_key
-		if is_finite(num) and floorf(num) == num and num >= 0.0 and num <= 2147483647.0:
-			return int(num)
-		return -1
-	if raw_key is String or raw_key is StringName:
-		var raw_str: String = String(raw_key)
-		var key_str: String = raw_str.strip_edges()
-		if key_str == raw_str and key_str.length() <= 10 and key_str.is_valid_int():
-			var parsed: int = int(key_str)
-			if parsed >= 0 and str(parsed) == key_str:
-				return parsed
-	return -1
 
 
 func to_dictionary() -> Dictionary:
