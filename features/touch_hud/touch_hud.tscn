@@ -1,0 +1,75 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://features/touch_hud/touch_hud.gd" id="1_touch_hud"]
+
+[node name="TouchHUD" type="CanvasLayer"]
+script = ExtResource("1_touch_hud")
+
+[node name="SafeAreaRoot" type="MarginContainer" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 16
+
+[node name="HUDLayout" type="Control" parent="SafeAreaRoot"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+mouse_filter = 2
+
+[node name="MoveJoystick" type="VirtualJoystick" parent="SafeAreaRoot/HUDLayout"]
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_top = -200.0
+offset_right = 200.0
+grow_vertical = 0
+joystick_size = 110.0
+tip_size = 44.0
+deadzone_ratio = 0.15
+action_left = &"move_left"
+action_right = &"move_right"
+
+[node name="ActionButtons" type="HBoxContainer" parent="SafeAreaRoot/HUDLayout"]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -360.0
+offset_top = -84.0
+grow_horizontal = 0
+grow_vertical = 0
+theme_override_constants/separation = 12
+
+[node name="Spell1Button" type="Button" parent="SafeAreaRoot/HUDLayout/ActionButtons"]
+custom_minimum_size = Vector2(76, 76)
+layout_mode = 2
+focus_mode = 0
+text = "Spell 1"
+
+[node name="Spell2Button" type="Button" parent="SafeAreaRoot/HUDLayout/ActionButtons"]
+custom_minimum_size = Vector2(76, 76)
+layout_mode = 2
+focus_mode = 0
+text = "Spell 2"
+
+[node name="DodgeButton" type="Button" parent="SafeAreaRoot/HUDLayout/ActionButtons"]
+custom_minimum_size = Vector2(76, 76)
+layout_mode = 2
+focus_mode = 0
+text = "Dash"
+
+[node name="JumpButton" type="Button" parent="SafeAreaRoot/HUDLayout/ActionButtons"]
+custom_minimum_size = Vector2(84, 76)
+layout_mode = 2
+focus_mode = 0
+text = "Jump"
