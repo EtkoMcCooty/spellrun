@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test-and-build:
+    name: Lint, Verify & Test (Godot 4.7.2)
+    runs-on: ubuntu-26.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python 3.15
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.15"
+          cache: pip
+
+      - name: Install gdtoolkit
+        run: python -m pip install --no-cache-dir -r requirements-dev.txt
+
+      - name: Lint and format check GDScript
+        run: |
+          shopt -s globstar nullglob
+          files=(main.gd features/**/*.gd shared/**/*.gd tests/**/*.gd)
+          if [ ${#files[@]} -gt 0 ]; then
+            gdlint "${files[@]}"
+            gdformat --check "${files[@]}"
+          fi
+
+      - name: Set up Godot 4.7.2
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+
+      - name: Import Godot project
+        run: godot --headless --path . --import
+
+      - name: Verify project scene and resource integrity
+        run: python .agents/skills/godot/godot-nodes-scenes/scripts/check_godot_project.py . --json
+
+      - name: Run headless SceneTree tests
+        timeout-minutes: 5
+        run: |
+          godot --headless --path . --script res://tests/test_runner.gd > test.log 2>&1
+          cat test.log
+          if grep -nE "^ *(SCRIPT ERROR|ERROR):" test.log; then
+            echo "Godot logged script or runtime errors during tests."
+            exit 1
+          fi
+
+      - name: Smoke-boot main scene
+        timeout-minutes: 3
+        run: |
+          godot --headless --path . --quit-after 60 > boot.log 2>&1
+          cat boot.log
+          if grep -nE "^ *(SCRIPT ERROR|ERROR):" boot.log; then
+            echo "Godot logged script or runtime errors during smoke boot."
+            exit 1
+          fi

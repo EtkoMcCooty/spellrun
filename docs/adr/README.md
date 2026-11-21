@@ -1,0 +1,9 @@
+# Architecture Decision Records (`docs/adr/`)
+
+This directory records key architectural decisions for the project using the Michael Nygard ADR format in UK English.
+
+| ADR | Title | Status | Date |
+| :--- | :--- | :--- | :--- |
+| [0001](0001-record-architecture-decisions.md) | Record Architecture Decisions | Accepted | 2026-11-21 |
+| [0002](0002-technology-stack-and-runtime.md) | Technology Stack, Project Tier & Runtime Baseline | Accepted | 2026-11-21 |
+| [0003](0003-offline-save-persistence-and-vertical-slices.md) | Offline Save Persistence & Vertical Slice Boundaries | Accepted | 2026-11-21 |

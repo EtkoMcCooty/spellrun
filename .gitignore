@@ -1,0 +1,29 @@
+# Godot 4.x local cache and export credentials (must NEVER be committed)
+.godot/
+*.translation
+
+# Build & export artefacts
+build/
+*.apk
+*.aab
+*.pck
+*.zip
+*.log
+
+# Environment & secrets
+.env
+.env.*
+*.keystore
+*.jks
+export_credentials.cfg
+
+# Python / CI tooling caches
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# OS / IDE artefacts
+.DS_Store
+Thumbs.db
+desktop.ini
