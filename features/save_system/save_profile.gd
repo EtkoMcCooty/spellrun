@@ -5,7 +5,7 @@ extends Resource
 
 const SCHEMA_VERSION: int = 1
 const STARTER_GEAR_IDS: Array[String] = GearItemResource.STARTER_GEAR_IDS
-const STARTER_SPELL_IDS: Array[String] = ["firebolt", "frost_shard"]
+const STARTER_SPELL_IDS: Array[String] = SpellResource.STARTER_SPELL_IDS
 const STARTER_STAGE: int = 1
 const MAX_SAFE_JSON_INT: int = 9007199254740991
 
