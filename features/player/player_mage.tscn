@@ -15,8 +15,10 @@ script = ExtResource("1_player_script")
 shape = SubResource("CapsuleShape2D_player")
 
 [node name="VisualPivot" type="Node2D" parent="."]
+position = Vector2(0, 24)
 
 [node name="Sprite2D" type="Sprite2D" parent="VisualPivot"]
+position = Vector2(0, -24)
 texture = ExtResource("2_mage_tex")
 hframes = 4
 vframes = 1

@@ -36,6 +36,8 @@ tip_size = 44.0
 deadzone_ratio = 0.15
 action_left = &"move_left"
 action_right = &"move_right"
+action_up = &""
+action_down = &""
 
 [node name="ActionButtons" type="HBoxContainer" parent="SafeAreaRoot/HUDLayout"]
 layout_mode = 1

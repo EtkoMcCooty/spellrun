@@ -16,18 +16,16 @@ const INPUT_ACTIONS: Array[StringName] = [
 	&"move_right",
 	&"jump",
 	&"dodge",
-	&"cast_spell_1",
-	&"cast_spell_2",
 ]
 
-@export var move_speed: float = 280.0
-@export var acceleration: float = 2200.0
-@export var friction: float = 2600.0
-@export var jump_velocity: float = -480.0
-@export var gravity_scale: float = 1.0
-@export var dodge_speed: float = 560.0
-@export var dodge_duration_sec: float = 0.22
-@export var dodge_cooldown_sec: float = 0.65
+@export_range(0.0, 2000.0, 5.0, "or_greater") var move_speed: float = 280.0
+@export_range(0.0, 10000.0, 50.0, "or_greater") var acceleration: float = 2200.0
+@export_range(0.0, 10000.0, 50.0, "or_greater") var friction: float = 2600.0
+@export_range(-2000.0, 0.0, 10.0, "or_less") var jump_velocity: float = -480.0
+@export_range(0.0, 5.0, 0.05, "or_greater") var gravity_scale: float = 1.0
+@export_range(0.0, 3000.0, 10.0, "or_greater") var dodge_speed: float = 560.0
+@export_range(0.01, 2.0, 0.01) var dodge_duration_sec: float = 0.22
+@export_range(0.0, 10.0, 0.05, "or_greater") var dodge_cooldown_sec: float = 0.65
 
 var current_state: State = State.IDLE
 var facing_direction: int = 1
@@ -51,12 +49,23 @@ static func ensure_input_actions() -> void:
 			InputMap.add_action(action)
 
 
+static func _safe_non_neg(value: float, fallback: float) -> float:
+	return maxf(value, 0.0) if is_finite(value) else fallback
+
+
 func _enter_tree() -> void:
 	_connect_events()
 
 
 func _exit_tree() -> void:
 	_disconnect_events()
+	_virtual_axis = 0.0
+	if _squash_tween != null and _squash_tween.is_valid():
+		_squash_tween.kill()
+	_squash_tween = null
+	var pivot: Node2D = _get_visual_pivot()
+	if pivot != null:
+		pivot.scale = Vector2.ONE
 
 
 func _ready() -> void:
@@ -80,9 +89,9 @@ func set_virtual_axis(axis: float) -> void:
 
 
 func request_jump() -> bool:
-	if current_state == State.DODGE or not is_on_floor():
+	if current_state == State.DODGE or current_state == State.JUMP or not is_on_floor():
 		return false
-	velocity.y = jump_velocity
+	velocity.y = minf(jump_velocity, 0.0) if is_finite(jump_velocity) else -480.0
 	current_state = State.JUMP
 	_trigger_squash(Vector2(0.78, 1.28), 0.16)
 	_update_visuals()
@@ -96,16 +105,20 @@ func request_dodge() -> bool:
 	if not is_zero_approx(axis):
 		facing_direction = 1 if axis > 0.0 else -1
 	current_state = State.DODGE
-	_dodge_timer_sec = maxf(dodge_duration_sec, 0.01)
-	_dodge_cooldown_timer_sec = maxf(dodge_cooldown_sec, 0.0)
-	velocity.x = float(facing_direction) * dodge_speed
-	velocity.y = minf(velocity.y, 0.0)
+	_dodge_timer_sec = (
+		clampf(dodge_duration_sec, 0.01, 5.0) if is_finite(dodge_duration_sec) else 0.22
+	)
+	_dodge_cooldown_timer_sec = _safe_non_neg(dodge_cooldown_sec, 0.65)
+	velocity.x = float(facing_direction) * _safe_non_neg(dodge_speed, 560.0)
+	velocity.y = 0.0
 	_trigger_squash(Vector2(1.32, 0.72), 0.14)
 	_update_visuals()
 	return true
 
 
 func apply_knockback(source_pos: Vector2, force: float, upward_lift: float = -120.0) -> void:
+	if not is_finite(force) or force <= 0.0:
+		return
 	if current_state == State.DODGE:
 		_dodge_timer_sec = 0.0
 		current_state = State.IDLE if is_on_floor() else State.FALL
@@ -119,8 +132,11 @@ func apply_knockback(source_pos: Vector2, force: float, upward_lift: float = -12
 func step_movement(delta: float) -> void:
 	if not is_finite(delta) or delta <= 0.0:
 		return
+	if not is_finite(velocity.x) or not is_finite(velocity.y):
+		velocity = Vector2.ZERO
 
 	_dodge_cooldown_timer_sec = maxf(_dodge_cooldown_timer_sec - delta, 0.0)
+	var move_axis: float = _read_move_axis()
 
 	if current_state == State.DODGE:
 		_dodge_timer_sec -= delta
@@ -128,18 +144,20 @@ func step_movement(delta: float) -> void:
 			_dodge_timer_sec = 0.0
 			current_state = State.IDLE
 		else:
-			velocity.x = float(facing_direction) * dodge_speed
+			velocity.x = float(facing_direction) * _safe_non_neg(dodge_speed, 560.0)
 			velocity.y = 0.0
 
 	if current_state != State.DODGE:
 		if not is_on_floor():
-			velocity += get_gravity() * gravity_scale * delta
-		var axis: float = _read_move_axis()
-		if not is_zero_approx(axis):
-			facing_direction = 1 if axis > 0.0 else -1
-			velocity.x = move_toward(velocity.x, axis * move_speed, acceleration * delta)
+			velocity += get_gravity() * _safe_non_neg(gravity_scale, 1.0) * delta
+		if not is_zero_approx(move_axis):
+			facing_direction = 1 if move_axis > 0.0 else -1
+			var safe_speed: float = _safe_non_neg(move_speed, 280.0)
+			var safe_accel: float = _safe_non_neg(acceleration, 2200.0)
+			velocity.x = move_toward(velocity.x, move_axis * safe_speed, safe_accel * delta)
 		else:
-			velocity.x = move_toward(velocity.x, 0.0, friction * delta)
+			var safe_friction: float = _safe_non_neg(friction, 2600.0)
+			velocity.x = move_toward(velocity.x, 0.0, safe_friction * delta)
 
 	move_and_slide()
 
@@ -152,7 +170,7 @@ func step_movement(delta: float) -> void:
 	if current_state != State.DODGE:
 		if not grounded_now:
 			current_state = State.JUMP if velocity.y < 0.0 else State.FALL
-		elif absf(velocity.x) > 5.0 or not is_zero_approx(_read_move_axis()):
+		elif absf(velocity.x) > 5.0 or not is_zero_approx(move_axis):
 			current_state = State.RUN
 		else:
 			current_state = State.IDLE
@@ -161,11 +179,10 @@ func step_movement(delta: float) -> void:
 
 
 func _read_move_axis() -> float:
-	if not is_zero_approx(_virtual_axis):
-		return _virtual_axis
+	var input_axis: float = 0.0
 	if InputMap.has_action(&"move_left") and InputMap.has_action(&"move_right"):
-		return clampf(Input.get_axis(&"move_left", &"move_right"), -1.0, 1.0)
-	return 0.0
+		input_axis = Input.get_axis(&"move_left", &"move_right")
+	return clampf(_virtual_axis + input_axis, -1.0, 1.0)
 
 
 func _trigger_squash(stretch_scale: Vector2, duration_sec: float) -> void:
@@ -231,5 +248,21 @@ func _disconnect_events() -> void:
 func _on_stats_recalculated(stats: MageStats) -> void:
 	if stats == null:
 		return
-	current_stats = stats.clone_deep()
-	current_health = clampi(current_health, 0, maxi(current_stats.max_health, 1))
+	var cloned: MageStats = stats.clone_deep()
+	if cloned == null:
+		return
+	cloned.max_health = maxi(cloned.max_health, 1)
+	cloned.spell_power = maxf(cloned.spell_power, 0.0) if is_finite(cloned.spell_power) else 0.0
+	cloned.defence = maxf(cloned.defence, 0.0) if is_finite(cloned.defence) else 0.0
+	var raw_speed: float = (
+		cloned.cast_speed_multiplier
+		if is_finite(cloned.cast_speed_multiplier)
+		else MageStats.BASE_CAST_SPEED_MULTIPLIER
+	)
+	cloned.cast_speed_multiplier = clampf(
+		raw_speed,
+		MageStats.MIN_CAST_SPEED_MULTIPLIER,
+		MageStats.MAX_CAST_SPEED_MULTIPLIER,
+	)
+	current_stats = cloned
+	current_health = clampi(current_health, 0, current_stats.max_health)
