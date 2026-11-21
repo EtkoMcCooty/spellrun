@@ -1,6 +1,6 @@
 # Project Roadmap & Execution Ledger (Vertical Slice Architecture)
 
-> **Overall Progress:** 0 / 8 tasks completed (0%)  
+> **Overall Progress:** 1 / 8 tasks completed (13%)  
 > **Last Updated:** 2026-11-21  
 
 ---
@@ -17,7 +17,7 @@
 
 ### Milestone 1: Core App Shell, Shared Contracts & Offline Save Slice
 Establish the shared pure-data RPG contracts, game-feel helpers, offline `user://` persistence, and playable landscape touch-controlled mage movement shell.
-- [ ] [app-shell-contracts] Shared Event Bus, RPG Contracts & Juice Helpers: Implement `GameEvents` autoload (`shared/autoload/game_events.gd`), typed `MageStats`/`GearItemResource`/`SpellResource` models (`shared/models/`), `shared/juice/` helpers, and the hub/stage router in `main.tscn`/`main.gd` *(PRD Features 2 & 3 foundation)*.
+- [x] [app-shell-contracts] Shared Event Bus, RPG Contracts & Juice Helpers: Implement `GameEvents` autoload (`shared/autoload/game_events.gd`), typed `MageStats`/`GearItemResource`/`SpellResource` models (`shared/models/`), `shared/juice/` helpers, and the hub/stage router in `main.tscn`/`main.gd` *(PRD Features 2 & 3 foundation)*.
 - [ ] [save-system] Offline Local Save & Load (`user://`): Implement `features/save_system/` JSON persistence at `user://save_data.json` with versioned schema, starter profile fallback, corruption recovery, and headless round-trip tests *(PRD Feature 5)*.
 - [ ] [player-touch-slice] Mage Movement & Landscape Touch HUD: Build `features/player/` (`CharacterBody2D` movement, jump, dodge/dash, Blender MCP mage sprite sheet) and `features/touch_hud/` (Godot 4.7 native `VirtualJoystick`, action buttons, safe-area margins, and `game-feel` squash/stretch) *(PRD Feature 1)*.
 

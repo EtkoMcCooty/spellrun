@@ -1,5 +1,129 @@
 extends Node2D
 
+## Root application shell managing Hub and Stage scene transitions via GameEvents.
+
+enum Route {
+	HUB,
+	STAGE,
+}
+
+const ROUTE_HUB: StringName = &"hub"
+const ROUTE_STAGE_PREFIX: String = "stage_"
+
+var current_route: Route = Route.HUB
+var active_stage_id: int = 0
+var _route_factories: Dictionary[StringName, Callable] = {}
+var _transition_seq: int = 0
+
+@onready var scene_container: Node2D = $SceneContainer
+
 
 func _ready() -> void:
-	pass
+	_connect_events()
+	navigate_to_hub()
+
+
+func _exit_tree() -> void:
+	_disconnect_events()
+
+
+func register_route(route_key: StringName, factory: Callable) -> void:
+	if route_key == &"" or not factory.is_valid():
+		push_warning("Main.register_route ignored invalid route registration.")
+		return
+	_route_factories[route_key] = factory
+
+
+func navigate_to_hub() -> Node:
+	var hub_scene: Node = _instantiate_route(ROUTE_HUB, "HubPlaceholder")
+	return _transition_to(Route.HUB, 0, hub_scene)
+
+
+func navigate_to_stage(stage_id: int) -> Node:
+	if stage_id <= 0:
+		push_warning("Main.navigate_to_stage ignored invalid stage_id: %d" % stage_id)
+		return null
+	var stage_key: StringName = StringName("%s%d" % [ROUTE_STAGE_PREFIX, stage_id])
+	var stage_scene: Node = _instantiate_route(stage_key, "Stage%dPlaceholder" % stage_id)
+	return _transition_to(Route.STAGE, stage_id, stage_scene)
+
+
+func get_active_scene() -> Node:
+	var container: Node2D = _get_scene_container()
+	if container == null or container.get_child_count() == 0:
+		return null
+	var active: Node = container.get_child(0)
+	if not is_instance_valid(active) or active.is_queued_for_deletion():
+		return null
+	return active
+
+
+func _connect_events() -> void:
+	if not is_instance_valid(GameEvents):
+		return
+	if not GameEvents.hub_requested.is_connected(_on_hub_requested):
+		GameEvents.hub_requested.connect(_on_hub_requested, CONNECT_DEFERRED)
+	if not GameEvents.stage_requested.is_connected(_on_stage_requested):
+		GameEvents.stage_requested.connect(_on_stage_requested, CONNECT_DEFERRED)
+
+
+func _disconnect_events() -> void:
+	if not is_instance_valid(GameEvents):
+		return
+	if GameEvents.hub_requested.is_connected(_on_hub_requested):
+		GameEvents.hub_requested.disconnect(_on_hub_requested)
+	if GameEvents.stage_requested.is_connected(_on_stage_requested):
+		GameEvents.stage_requested.disconnect(_on_stage_requested)
+
+
+func _get_scene_container() -> Node2D:
+	if is_instance_valid(scene_container):
+		return scene_container
+	var found: Node2D = get_node_or_null("SceneContainer") as Node2D
+	return found if is_instance_valid(found) else null
+
+
+func _instantiate_route(route_key: StringName, fallback_name: String) -> Node:
+	if _route_factories.has(route_key):
+		var factory: Callable = _route_factories[route_key]
+		if factory.is_valid():
+			var produced: Variant = factory.call()
+			if produced is Node:
+				var node: Node = produced as Node
+				if is_instance_valid(node) and node.get_parent() == null:
+					return node
+		push_warning("Route factory '%s' failed to produce a valid unparented Node." % route_key)
+	var placeholder := Node2D.new()
+	placeholder.name = fallback_name
+	return placeholder
+
+
+func _transition_to(route: Route, stage_id: int, scene_instance: Node) -> Node:
+	if not is_instance_valid(scene_instance):
+		return null
+	var container: Node2D = _get_scene_container()
+	if container == null or scene_instance.get_parent() != null:
+		if scene_instance.get_parent() == null:
+			scene_instance.queue_free()
+		return null
+	_transition_seq += 1
+	var my_seq: int = _transition_seq
+	var existing_children: Array[Node] = container.get_children()
+	for child: Node in existing_children:
+		container.remove_child(child)
+		child.queue_free()
+	if my_seq != _transition_seq:
+		scene_instance.queue_free()
+		return null
+	current_route = route
+	active_stage_id = stage_id
+	container.add_child(scene_instance)
+	return scene_instance
+
+
+func _on_hub_requested() -> void:
+	navigate_to_hub()
+
+
+func _on_stage_requested(stage_id: int) -> void:
+	navigate_to_stage(stage_id)
