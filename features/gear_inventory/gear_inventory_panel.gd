@@ -7,6 +7,8 @@ signal slot_selected(slot: int)
 signal candidate_selected(gear_id: StringName, deltas: Dictionary)
 signal loadout_changed(slot: int, item: GearItemResource, stats: MageStats)
 
+const MIN_EDGE_MARGIN: int = 24
+const ITEMS_COL_PATH: String = "SafeMargin/MainLayout/ContentColumns/ItemsColumn/"
 const SLOT_LABELS: Dictionary[int, String] = {
 	int(GearItemResource.GearSlot.WEAPON): "Wand / Staff",
 	int(GearItemResource.GearSlot.ROBE): "Robe",
@@ -17,13 +19,17 @@ var inventory: GearInventory = null
 var selected_slot: int = int(GearItemResource.GearSlot.WEAPON)
 var selected_candidate_id: StringName = &""
 
+var _bound_viewport: Viewport = null
 var _button_tweens: Dictionary[int, Tween] = {}
 var _candidate_bindings: Array[Dictionary] = []
 var _weapon_slot_cb: Callable = select_slot.bind(int(GearItemResource.GearSlot.WEAPON))
 var _robe_slot_cb: Callable = select_slot.bind(int(GearItemResource.GearSlot.ROBE))
 var _hat_slot_cb: Callable = select_slot.bind(int(GearItemResource.GearSlot.HAT))
 
-@onready var gear_icon_rect: TextureRect = $SafeMargin/MainLayout/HeaderRow/GearIconRect
+@onready var safe_margin: MarginContainer = get_node("SafeMargin") as MarginContainer
+@onready var gear_icon_rect: TextureRect = (
+	get_node("SafeMargin/MainLayout/HeaderRow/GearIconRect") as TextureRect
+)
 @onready var weapon_slot_button: Button = (
 	get_node("SafeMargin/MainLayout/ContentColumns/SlotsColumn/WeaponSlotButton") as Button
 )
@@ -36,15 +42,12 @@ var _hat_slot_cb: Callable = select_slot.bind(int(GearItemResource.GearSlot.HAT)
 @onready var unequip_slot_button: Button = (
 	get_node("SafeMargin/MainLayout/ContentColumns/SlotsColumn/UnequipSlotButton") as Button
 )
-@onready var slot_header_label: Label = (
-	get_node("SafeMargin/MainLayout/ContentColumns/ItemsColumn/SlotHeaderLabel") as Label
-)
+@onready var slot_header_label: Label = get_node(ITEMS_COL_PATH + "SlotHeaderLabel") as Label
 @onready var item_list_container: VBoxContainer = (
-	get_node("SafeMargin/MainLayout/ContentColumns/ItemsColumn/ItemListContainer") as VBoxContainer
+	get_node(ITEMS_COL_PATH + "ItemListScroll/ItemListContainer") as VBoxContainer
 )
-@onready var equip_selected_button: Button = (
-	get_node("SafeMargin/MainLayout/ContentColumns/ItemsColumn/EquipSelectedButton") as Button
-)
+@onready
+var equip_selected_button: Button = get_node(ITEMS_COL_PATH + "EquipSelectedButton") as Button
 @onready var health_stat_label: Label = (
 	get_node("SafeMargin/MainLayout/ContentColumns/StatsColumn/HealthStatLabel") as Label
 )
@@ -68,10 +71,10 @@ static func format_stat_deltas(deltas: Dictionary[StringName, float]) -> String:
 	var def_raw: float = deltas.get(&"defence", 0.0)
 	var spd_raw: float = deltas.get(&"cast_speed_multiplier", 0.0)
 
-	var hp: float = hp_raw if is_finite(hp_raw) else 0.0
-	var sp: float = sp_raw if is_finite(sp_raw) else 0.0
-	var def: float = def_raw if is_finite(def_raw) else 0.0
-	var spd: float = spd_raw if is_finite(spd_raw) else 0.0
+	var hp: float = _clean_delta(hp_raw)
+	var sp: float = _clean_delta(sp_raw)
+	var def: float = _clean_delta(def_raw)
+	var spd: float = _clean_delta(spd_raw)
 
 	var hp_txt: String = "%+d" % int(roundf(hp))
 	var sp_txt: String = "%+.1f" % sp
@@ -80,9 +83,16 @@ static func format_stat_deltas(deltas: Dictionary[StringName, float]) -> String:
 	return "HP %s | SP %s | DEF %s | SPD %s" % [hp_txt, sp_txt, def_txt, spd_txt]
 
 
+static func _clean_delta(value: float) -> float:
+	if not is_finite(value) or is_zero_approx(value):
+		return 0.0
+	return value
+
+
 func _enter_tree() -> void:
 	if is_node_ready():
 		_connect_controls()
+		_sync_display_safe_area()
 		refresh_ui()
 
 
@@ -90,7 +100,10 @@ func _ready() -> void:
 	_ensure_inventory()
 	_sync_default_candidate_for_slot(selected_slot)
 	_connect_controls()
+	_sync_display_safe_area()
 	refresh_ui()
+	if is_instance_valid(weapon_slot_button) and weapon_slot_button.is_visible_in_tree():
+		weapon_slot_button.grab_focus()
 
 
 func _exit_tree() -> void:
@@ -104,13 +117,15 @@ func select_slot(slot: int) -> void:
 	selected_slot = slot
 	_pop_button(_button_for_slot(slot))
 	_sync_default_candidate_for_slot(slot)
-	slot_selected.emit(slot)
 	refresh_ui()
+	slot_selected.emit(slot)
 
 
 func select_candidate(gear_id: StringName) -> void:
 	var inv: GearInventory = _ensure_inventory()
-	if gear_id != &"" and inv.has_item(gear_id):
+	if gear_id != &"" and not inv.has_item(gear_id):
+		return
+	if gear_id != &"":
 		var item: GearItemResource = inv.get_item(gear_id)
 		if item != null and int(item.slot) != selected_slot:
 			selected_slot = int(item.slot)
@@ -132,31 +147,36 @@ func equip_item(gear_id: StringName) -> bool:
 	selected_slot = int(equipped.slot)
 	selected_candidate_id = gear_id
 	var stats: MageStats = inv.get_current_stats()
-	_emit_loadout_update(selected_slot, equipped, stats)
 	refresh_ui()
+	_emit_loadout_update(selected_slot, equipped, stats)
 	return true
 
 
 func equip_selected_candidate() -> bool:
-	_pop_button(equip_selected_button)
 	if selected_candidate_id == &"":
 		return false
-	return equip_item(selected_candidate_id)
+	var ok: bool = equip_item(selected_candidate_id)
+	if ok:
+		_pop_button(equip_selected_button)
+	return ok
 
 
 func unequip_active_slot() -> bool:
-	_pop_button(unequip_slot_button)
-	return unequip_slot(selected_slot)
+	var ok: bool = unequip_slot(selected_slot)
+	if ok:
+		_pop_button(unequip_slot_button)
+	return ok
 
 
 func unequip_slot(slot: int) -> bool:
 	var inv: GearInventory = _ensure_inventory()
 	if not inv.unequip_slot(slot):
 		return false
-	_sync_default_candidate_for_slot(slot)
+	if slot == selected_slot:
+		_sync_default_candidate_for_slot(slot)
 	var stats: MageStats = inv.get_current_stats()
-	_emit_loadout_update(slot, null, stats)
 	refresh_ui()
+	_emit_loadout_update(slot, null, stats)
 	return true
 
 
@@ -168,6 +188,13 @@ func unlock_item(gear_id: StringName) -> bool:
 	return true
 
 
+func set_inventory(next_inventory: GearInventory) -> void:
+	inventory = next_inventory
+	_ensure_inventory()
+	_sync_default_candidate_for_slot(selected_slot)
+	refresh_ui()
+
+
 func refresh_ui() -> void:
 	var inv: GearInventory = _ensure_inventory()
 	if not is_node_ready():
@@ -177,6 +204,57 @@ func refresh_ui() -> void:
 	_rebuild_candidate_list(inv)
 	_update_stats_and_delta_preview(inv)
 	_update_icon_preview(inv)
+
+
+func apply_safe_area_margins(
+	viewport_size: Vector2i, safe_rect: Rect2i, window_size: Vector2i = Vector2i.ZERO
+) -> void:
+	var container: MarginContainer = (
+		safe_margin if is_instance_valid(safe_margin) else get_node_or_null("SafeMargin")
+		as MarginContainer
+	)
+	if container == null:
+		return
+	if viewport_size.x <= 0 or viewport_size.y <= 0:
+		_set_margins(container, MIN_EDGE_MARGIN, MIN_EDGE_MARGIN, MIN_EDGE_MARGIN, MIN_EDGE_MARGIN)
+		return
+
+	var scaled_safe: Rect2i = safe_rect
+	if window_size.x > 0 and window_size.y > 0 and safe_rect.size.x > 0 and safe_rect.size.y > 0:
+		var scale_x: float = float(viewport_size.x) / float(window_size.x)
+		var scale_y: float = float(viewport_size.y) / float(window_size.y)
+		var vp_pos := Vector2i(
+			int(ceilf(float(safe_rect.position.x) * scale_x)),
+			int(ceilf(float(safe_rect.position.y) * scale_y)),
+		)
+		var vp_end := Vector2i(
+			int(floorf(float(safe_rect.end.x) * scale_x)),
+			int(floorf(float(safe_rect.end.y) * scale_y)),
+		)
+		scaled_safe = Rect2i(
+			vp_pos,
+			Vector2i(maxi(vp_end.x - vp_pos.x, 0), maxi(vp_end.y - vp_pos.y, 0)),
+		)
+
+	var vp_bounds := Rect2i(Vector2i.ZERO, viewport_size)
+	var clipped: Rect2i = vp_bounds.intersection(scaled_safe)
+	if clipped.size.x <= 0 or clipped.size.y <= 0:
+		_set_margins(container, MIN_EDGE_MARGIN, MIN_EDGE_MARGIN, MIN_EDGE_MARGIN, MIN_EDGE_MARGIN)
+		return
+
+	var left_pad: int = mini(
+		maxi(clipped.position.x, MIN_EDGE_MARGIN), maxi(viewport_size.x - 1, 0)
+	)
+	var top_pad: int = mini(maxi(clipped.position.y, MIN_EDGE_MARGIN), maxi(viewport_size.y - 1, 0))
+	var right_pad: int = mini(
+		maxi(viewport_size.x - clipped.end.x, MIN_EDGE_MARGIN),
+		maxi(viewport_size.x - left_pad - 1, 0),
+	)
+	var bottom_pad: int = mini(
+		maxi(viewport_size.y - clipped.end.y, MIN_EDGE_MARGIN),
+		maxi(viewport_size.y - top_pad - 1, 0),
+	)
+	_set_margins(container, left_pad, top_pad, right_pad, bottom_pad)
 
 
 func _ensure_inventory() -> GearInventory:
@@ -215,6 +293,13 @@ func _update_slot_button_labels(inv: GearInventory) -> void:
 func _rebuild_candidate_list(inv: GearInventory) -> void:
 	if is_instance_valid(slot_header_label):
 		slot_header_label.text = "%s (Owned)" % SLOT_LABELS.get(selected_slot, "Gear")
+	var vp: Viewport = get_viewport()
+	var focus_owner: Control = vp.gui_get_focus_owner() if vp != null else null
+	var had_candidate_focus: bool = (
+		focus_owner != null
+		and is_instance_valid(item_list_container)
+		and item_list_container.is_ancestor_of(focus_owner)
+	)
 	_clear_candidate_buttons()
 	if not is_instance_valid(item_list_container):
 		return
@@ -222,22 +307,18 @@ func _rebuild_candidate_list(inv: GearInventory) -> void:
 	var equipped: GearItemResource = inv.get_equipped_item(selected_slot)
 	var equipped_id: StringName = equipped.id if equipped != null else &""
 	var items: Array[GearItemResource] = inv.get_owned_items_for_slot(selected_slot)
+	var focused_btn: Button = null
 	for item: GearItemResource in items:
-		var btn := Button.new()
-		btn.name = "ItemBtn_%s" % String(item.id)
-		btn.custom_minimum_size = Vector2(0.0, 48.0)
-		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var tags: Array[String] = []
-		if item.id == equipped_id:
-			tags.append("Equipped")
-		if item.id == selected_candidate_id:
-			tags.append("Selected")
-		var suffix: String = " [%s]" % ", ".join(tags) if not tags.is_empty() else ""
-		btn.text = "%s%s" % [item.display_name, suffix]
+		var btn: Button = _make_candidate_button(item, equipped_id)
+		item_list_container.add_child(btn)
 		var cb: Callable = _on_candidate_button_pressed.bind(item.id)
 		btn.pressed.connect(cb)
-		item_list_container.add_child(btn)
 		_candidate_bindings.append({"button": btn, "callable": cb})
+		if item.id == selected_candidate_id:
+			focused_btn = btn
+
+	if had_candidate_focus and is_instance_valid(focused_btn) and focused_btn.is_visible_in_tree():
+		focused_btn.grab_focus()
 
 	if is_instance_valid(equip_selected_button):
 		var can_equip: bool = (
@@ -248,6 +329,23 @@ func _rebuild_candidate_list(inv: GearInventory) -> void:
 		equip_selected_button.disabled = not can_equip
 	if is_instance_valid(unequip_slot_button):
 		unequip_slot_button.disabled = equipped == null
+
+
+func _make_candidate_button(item: GearItemResource, equipped_id: StringName) -> Button:
+	var btn := Button.new()
+	btn.name = "ItemBtn_%s" % String(item.id)
+	btn.custom_minimum_size = Vector2(48.0, 48.0)
+	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn.clip_text = true
+	btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	var tags: Array[String] = []
+	if item.id == equipped_id:
+		tags.append("Equipped")
+	if item.id == selected_candidate_id:
+		tags.append("Selected")
+	var suffix: String = " [%s]" % ", ".join(tags) if not tags.is_empty() else ""
+	btn.text = "%s%s" % [item.display_name, suffix]
+	return btn
 
 
 func _clear_candidate_buttons() -> void:
@@ -291,6 +389,10 @@ func _update_icon_preview(inv: GearInventory) -> void:
 		var equipped: GearItemResource = inv.get_equipped_item(selected_slot)
 		target_id = equipped.id if equipped != null else &""
 	var frame_idx: int = GearInventory.get_icon_frame(target_id)
+	if frame_idx < 0:
+		gear_icon_rect.visible = false
+		return
+	gear_icon_rect.visible = true
 	var atlas: AtlasTexture = gear_icon_rect.texture as AtlasTexture
 	if atlas != null:
 		atlas.region = Rect2(
@@ -299,6 +401,35 @@ func _update_icon_preview(inv: GearInventory) -> void:
 			float(GearInventory.ICON_SIZE_PX),
 			float(GearInventory.ICON_SIZE_PX),
 		)
+
+
+func _sync_display_safe_area() -> void:
+	var vp: Viewport = get_viewport()
+	if vp == null:
+		return
+	var vp_size := Vector2i(vp.get_visible_rect().size)
+	var win_size: Vector2i = DisplayServer.window_get_size()
+	if win_size.x <= 0 or win_size.y <= 0 or vp_size.x <= 0 or vp_size.y <= 0:
+		apply_safe_area_margins(vp_size, Rect2i(Vector2i.ZERO, vp_size))
+		return
+	var win_pos: Vector2i = DisplayServer.window_get_position()
+	var win_rect := Rect2i(win_pos, win_size)
+	var raw_safe: Rect2i = DisplayServer.get_display_safe_area()
+	var local_clipped: Rect2i = win_rect.intersection(raw_safe)
+	if local_clipped.size.x <= 0 or local_clipped.size.y <= 0:
+		apply_safe_area_margins(vp_size, Rect2i(Vector2i.ZERO, vp_size))
+		return
+	var local_safe := Rect2i(local_clipped.position - win_pos, local_clipped.size)
+	apply_safe_area_margins(vp_size, local_safe, win_size)
+
+
+func _set_margins(
+	container: MarginContainer, left_px: int, top_px: int, right_px: int, bottom_px: int
+) -> void:
+	container.add_theme_constant_override("margin_left", left_px)
+	container.add_theme_constant_override("margin_top", top_px)
+	container.add_theme_constant_override("margin_right", right_px)
+	container.add_theme_constant_override("margin_bottom", bottom_px)
 
 
 func _emit_loadout_update(slot: int, item: GearItemResource, stats: MageStats) -> void:
@@ -338,13 +469,21 @@ func _connect_controls() -> void:
 		var cb: Callable = binding[1]
 		if not sig.is_connected(cb):
 			sig.connect(cb)
+	var vp: Viewport = get_viewport()
+	if vp != null:
+		_bound_viewport = vp
+		if not vp.size_changed.is_connected(_sync_display_safe_area):
+			vp.size_changed.connect(_sync_display_safe_area)
 	var bus: Node = _get_event_bus()
-	if bus != null:
+	if bus == null:
+		return
+	if bus.has_signal(&"save_loaded"):
 		var save_sig := Signal(bus, &"save_loaded")
-		if bus.has_signal(&"save_loaded") and not save_sig.is_connected(_on_save_loaded):
+		if not save_sig.is_connected(_on_save_loaded):
 			save_sig.connect(_on_save_loaded)
+	if bus.has_signal(&"stage_completed"):
 		var stage_sig := Signal(bus, &"stage_completed")
-		if bus.has_signal(&"stage_completed") and not stage_sig.is_connected(_on_stage_completed):
+		if not stage_sig.is_connected(_on_stage_completed):
 			stage_sig.connect(_on_stage_completed)
 
 
@@ -355,13 +494,20 @@ func _disconnect_controls() -> void:
 		if sig.is_connected(cb):
 			sig.disconnect(cb)
 	_clear_candidate_buttons()
+	var vp: Viewport = _bound_viewport if is_instance_valid(_bound_viewport) else get_viewport()
+	if vp != null and vp.size_changed.is_connected(_sync_display_safe_area):
+		vp.size_changed.disconnect(_sync_display_safe_area)
+	_bound_viewport = null
 	var bus: Node = _get_event_bus()
-	if bus != null:
+	if bus == null:
+		return
+	if bus.has_signal(&"save_loaded"):
 		var save_sig := Signal(bus, &"save_loaded")
-		if bus.has_signal(&"save_loaded") and save_sig.is_connected(_on_save_loaded):
+		if save_sig.is_connected(_on_save_loaded):
 			save_sig.disconnect(_on_save_loaded)
+	if bus.has_signal(&"stage_completed"):
 		var stage_sig := Signal(bus, &"stage_completed")
-		if bus.has_signal(&"stage_completed") and stage_sig.is_connected(_on_stage_completed):
+		if stage_sig.is_connected(_on_stage_completed):
 			stage_sig.disconnect(_on_stage_completed)
 
 
@@ -410,9 +556,10 @@ func _cleanup_button_tweens() -> void:
 		var tw: Tween = _button_tweens[btn_id]
 		if tw != null and tw.is_valid():
 			tw.kill()
-		var obj: Object = instance_from_id(btn_id)
-		if obj is Control and is_instance_valid(obj):
-			(obj as Control).offset_transform_scale = Vector2.ONE
+		if is_instance_id_valid(btn_id):
+			var obj: Object = instance_from_id(btn_id)
+			if obj is Control and is_instance_valid(obj):
+				(obj as Control).offset_transform_scale = Vector2.ONE
 	_button_tweens.clear()
 
 

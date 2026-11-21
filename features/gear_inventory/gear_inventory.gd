@@ -4,6 +4,8 @@ extends RefCounted
 ## Pure headless-safe gear catalogue, ownership tracker, and live MageStats calculator.
 
 const ICON_SIZE_PX: int = 64
+const INVALID_ICON_FRAME: int = -1
+const SAVE_SCHEMA_VERSION: int = 1
 const DEFAULT_RESOURCE_PATHS: Array[String] = [
 	"res://features/gear_inventory/data/wand_apprentice.tres",
 	"res://features/gear_inventory/data/wand_storm.tres",
@@ -28,20 +30,22 @@ var _equipped_by_slot: Dictionary[int, StringName] = {}
 
 
 static func get_icon_frame(gear_id: StringName) -> int:
-	return int(ICON_FRAME_BY_ID.get(gear_id, 0))
+	if gear_id == &"":
+		return INVALID_ICON_FRAME
+	return int(ICON_FRAME_BY_ID.get(gear_id, INVALID_ICON_FRAME))
 
 
 static func create_with_defaults(load_starter_loadout: bool = true) -> GearInventory:
 	var inv := GearInventory.new()
 	for path: String in DEFAULT_RESOURCE_PATHS:
+		if not ResourceLoader.exists(path):
+			push_warning("GearInventory missing default gear resource: %s" % path)
+			continue
 		var res: Resource = load(path)
-		if res is GearItemResource:
-			inv.register_item(res as GearItemResource)
+		if not (res is GearItemResource) or not inv.register_item(res as GearItemResource):
+			push_warning("GearInventory failed to register default gear resource: %s" % path)
 	if load_starter_loadout:
-		for raw_id: String in SaveProfile.STARTER_GEAR_IDS:
-			var gear_id := StringName(raw_id)
-			if inv.unlock_item(gear_id):
-				inv.equip_item(gear_id)
+		inv._apply_starter_loadout()
 	return inv
 
 
@@ -51,6 +55,9 @@ func register_item(item: GearItemResource) -> bool:
 	var clone: GearItemResource = item.clone_deep()
 	if clone == null:
 		return false
+	for equipped_slot: int in _equipped_by_slot.keys():
+		if _equipped_by_slot[equipped_slot] == clone.id and equipped_slot != int(clone.slot):
+			_equipped_by_slot.erase(equipped_slot)
 	if not _catalogue.has(clone.id):
 		_catalogue_order.append(clone.id)
 	_catalogue[clone.id] = clone
@@ -70,8 +77,11 @@ func get_all_catalogue_items() -> Array[GearItemResource]:
 	var items: Array[GearItemResource] = []
 	for gear_id: StringName in _catalogue_order:
 		var item: GearItemResource = _catalogue.get(gear_id, null)
-		if item != null:
-			items.append(item.clone_deep())
+		if item == null:
+			continue
+		var cloned: GearItemResource = item.clone_deep()
+		if cloned != null:
+			items.append(cloned)
 	return items
 
 
@@ -103,7 +113,9 @@ func get_owned_items_for_slot(slot: int) -> Array[GearItemResource]:
 			continue
 		var item: GearItemResource = _catalogue.get(gear_id, null)
 		if item != null and int(item.slot) == slot:
-			items.append(item.clone_deep())
+			var cloned: GearItemResource = item.clone_deep()
+			if cloned != null:
+				items.append(cloned)
 	return items
 
 
@@ -173,6 +185,11 @@ func apply_save_dictionary(profile_dict: Dictionary) -> void:
 	_owned.clear()
 	_equipped_by_slot.clear()
 
+	if profile_dict.has("version") and not _is_supported_save_version(profile_dict["version"]):
+		push_warning("GearInventory rejected unsupported save version; restoring starter gear.")
+		_apply_starter_loadout()
+		return
+
 	var raw_owned: Variant = profile_dict.get("owned_gear_ids", [])
 	if raw_owned is Array:
 		for entry: Variant in raw_owned as Array:
@@ -182,18 +199,43 @@ func apply_save_dictionary(profile_dict: Dictionary) -> void:
 					_owned[gear_id] = true
 
 	if _owned.is_empty():
-		for starter_id: String in SaveProfile.STARTER_GEAR_IDS:
-			unlock_item(StringName(starter_id))
+		push_warning("GearInventory save contained no valid owned gear; restoring starter items.")
+		_apply_starter_ownership()
 
 	var raw_equipped: Variant = profile_dict.get("equipped_gear_by_slot", {})
 	if raw_equipped is Dictionary:
 		_apply_equipped_entries(raw_equipped as Dictionary)
 
 
+func _apply_starter_ownership() -> void:
+	for raw_id: String in GearItemResource.STARTER_GEAR_IDS:
+		unlock_item(StringName(raw_id))
+
+
+func _apply_starter_loadout() -> void:
+	_owned.clear()
+	_equipped_by_slot.clear()
+	for raw_id: String in GearItemResource.STARTER_GEAR_IDS:
+		var gear_id := StringName(raw_id)
+		if unlock_item(gear_id):
+			equip_item(gear_id)
+
+
+func _is_supported_save_version(raw_version: Variant) -> bool:
+	if raw_version is int:
+		return (raw_version as int) == SAVE_SCHEMA_VERSION
+	if raw_version is float:
+		var ver_float: float = raw_version
+		return is_finite(ver_float) and ver_float == float(SAVE_SCHEMA_VERSION)
+	return false
+
+
 func _apply_equipped_entries(raw_equipped: Dictionary) -> void:
 	for raw_slot: Variant in raw_equipped:
-		var slot_int: int = _parse_slot_key(raw_slot)
+		var slot_int: int = GearItemResource.parse_slot_key(raw_slot)
 		if not GearItemResource.is_valid_slot(slot_int):
+			continue
+		if _equipped_by_slot.has(slot_int):
 			continue
 		var raw_id: Variant = raw_equipped[raw_slot]
 		if not (raw_id is String or raw_id is StringName):
@@ -202,13 +244,3 @@ func _apply_equipped_entries(raw_equipped: Dictionary) -> void:
 		var item: GearItemResource = _catalogue.get(gear_id, null)
 		if item != null and is_owned(gear_id) and int(item.slot) == slot_int:
 			_equipped_by_slot[slot_int] = gear_id
-
-
-func _parse_slot_key(raw_slot: Variant) -> int:
-	if raw_slot is int:
-		return raw_slot as int
-	if raw_slot is String or raw_slot is StringName:
-		var text: String = String(raw_slot).strip_edges()
-		if text.is_valid_int():
-			return text.to_int()
-	return -1

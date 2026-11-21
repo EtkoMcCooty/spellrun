@@ -4,6 +4,7 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/gear_icons_sheet.png" id="2_icons"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_preview"]
+resource_local_to_scene = true
 atlas = ExtResource("2_icons")
 region = Rect2(0, 0, 64, 64)
 
@@ -62,21 +63,29 @@ theme_override_constants/separation = 12
 custom_minimum_size = Vector2(0, 56)
 layout_mode = 2
 text = "Wand / Staff"
+clip_text = true
+text_overrun_behavior = 3
 
 [node name="RobeSlotButton" type="Button" parent="SafeMargin/MainLayout/ContentColumns/SlotsColumn"]
 custom_minimum_size = Vector2(0, 56)
 layout_mode = 2
 text = "Robe"
+clip_text = true
+text_overrun_behavior = 3
 
 [node name="HatSlotButton" type="Button" parent="SafeMargin/MainLayout/ContentColumns/SlotsColumn"]
 custom_minimum_size = Vector2(0, 56)
 layout_mode = 2
 text = "Hat"
+clip_text = true
+text_overrun_behavior = 3
 
 [node name="UnequipSlotButton" type="Button" parent="SafeMargin/MainLayout/ContentColumns/SlotsColumn"]
 custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
 text = "Unequip Slot"
+clip_text = true
+text_overrun_behavior = 3
 
 [node name="ItemsColumn" type="VBoxContainer" parent="SafeMargin/MainLayout/ContentColumns"]
 layout_mode = 2
@@ -89,15 +98,22 @@ layout_mode = 2
 text = "Wand / Staff (Owned)"
 autowrap_mode = 3
 
-[node name="ItemListContainer" type="VBoxContainer" parent="SafeMargin/MainLayout/ContentColumns/ItemsColumn"]
+[node name="ItemListScroll" type="ScrollContainer" parent="SafeMargin/MainLayout/ContentColumns/ItemsColumn"]
 layout_mode = 2
 size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="ItemListContainer" type="VBoxContainer" parent="SafeMargin/MainLayout/ContentColumns/ItemsColumn/ItemListScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
 theme_override_constants/separation = 8
 
 [node name="EquipSelectedButton" type="Button" parent="SafeMargin/MainLayout/ContentColumns/ItemsColumn"]
 custom_minimum_size = Vector2(0, 56)
 layout_mode = 2
 text = "Equip Selected"
+clip_text = true
+text_overrun_behavior = 3
 
 [node name="StatsColumn" type="VBoxContainer" parent="SafeMargin/MainLayout/ContentColumns"]
 layout_mode = 2
