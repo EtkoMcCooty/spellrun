@@ -13,6 +13,7 @@ const ROUTE_STAGE_PREFIX: String = "stage_"
 var current_route: Route = Route.HUB
 var active_stage_id: int = 0
 var _route_factories: Dictionary[StringName, Callable] = {}
+var _transition_seq: int = 0
 
 @onready var scene_container: Node2D = $SceneContainer
 
@@ -28,63 +29,58 @@ func _exit_tree() -> void:
 
 func register_route(route_key: StringName, factory: Callable) -> void:
 	if route_key == &"" or not factory.is_valid():
+		push_warning("Main.register_route ignored invalid route registration.")
 		return
 	_route_factories[route_key] = factory
 
 
 func navigate_to_hub() -> Node:
-	current_route = Route.HUB
-	active_stage_id = 0
 	var hub_scene: Node = _instantiate_route(ROUTE_HUB, "HubPlaceholder")
-	_mount_scene(hub_scene)
-	return hub_scene
+	return _transition_to(Route.HUB, 0, hub_scene)
 
 
 func navigate_to_stage(stage_id: int) -> Node:
-	var safe_stage_id: int = maxi(stage_id, 1)
-	current_route = Route.STAGE
-	active_stage_id = safe_stage_id
-	var stage_key: StringName = StringName("%s%d" % [ROUTE_STAGE_PREFIX, safe_stage_id])
-	var stage_scene: Node = _instantiate_route(stage_key, "Stage%dPlaceholder" % safe_stage_id)
-	_mount_scene(stage_scene)
-	return stage_scene
+	if stage_id <= 0:
+		push_warning("Main.navigate_to_stage ignored invalid stage_id: %d" % stage_id)
+		return null
+	var stage_key: StringName = StringName("%s%d" % [ROUTE_STAGE_PREFIX, stage_id])
+	var stage_scene: Node = _instantiate_route(stage_key, "Stage%dPlaceholder" % stage_id)
+	return _transition_to(Route.STAGE, stage_id, stage_scene)
 
 
 func get_active_scene() -> Node:
 	var container: Node2D = _get_scene_container()
 	if container == null or container.get_child_count() == 0:
 		return null
-	return container.get_child(0)
+	var active: Node = container.get_child(0)
+	if not is_instance_valid(active) or active.is_queued_for_deletion():
+		return null
+	return active
 
 
 func _connect_events() -> void:
-	var bus: Node = _get_event_bus()
-	if bus == null:
+	if not is_instance_valid(GameEvents):
 		return
-	if not bus.is_connected("hub_requested", _on_hub_requested):
-		bus.connect("hub_requested", _on_hub_requested)
-	if not bus.is_connected("stage_requested", _on_stage_requested):
-		bus.connect("stage_requested", _on_stage_requested)
+	if not GameEvents.hub_requested.is_connected(_on_hub_requested):
+		GameEvents.hub_requested.connect(_on_hub_requested, CONNECT_DEFERRED)
+	if not GameEvents.stage_requested.is_connected(_on_stage_requested):
+		GameEvents.stage_requested.connect(_on_stage_requested, CONNECT_DEFERRED)
 
 
 func _disconnect_events() -> void:
-	var bus: Node = _get_event_bus()
-	if bus == null:
+	if not is_instance_valid(GameEvents):
 		return
-	if bus.is_connected("hub_requested", _on_hub_requested):
-		bus.disconnect("hub_requested", _on_hub_requested)
-	if bus.is_connected("stage_requested", _on_stage_requested):
-		bus.disconnect("stage_requested", _on_stage_requested)
-
-
-func _get_event_bus() -> Node:
-	return get_node_or_null("/root/GameEvents")
+	if GameEvents.hub_requested.is_connected(_on_hub_requested):
+		GameEvents.hub_requested.disconnect(_on_hub_requested)
+	if GameEvents.stage_requested.is_connected(_on_stage_requested):
+		GameEvents.stage_requested.disconnect(_on_stage_requested)
 
 
 func _get_scene_container() -> Node2D:
-	if scene_container != null:
+	if is_instance_valid(scene_container):
 		return scene_container
-	return get_node_or_null("SceneContainer") as Node2D
+	var found: Node2D = get_node_or_null("SceneContainer") as Node2D
+	return found if is_instance_valid(found) else null
 
 
 func _instantiate_route(route_key: StringName, fallback_name: String) -> Node:
@@ -93,21 +89,36 @@ func _instantiate_route(route_key: StringName, fallback_name: String) -> Node:
 		if factory.is_valid():
 			var produced: Variant = factory.call()
 			if produced is Node:
-				return produced as Node
+				var node: Node = produced as Node
+				if is_instance_valid(node) and node.get_parent() == null:
+					return node
+		push_warning("Route factory '%s' failed to produce a valid unparented Node." % route_key)
 	var placeholder := Node2D.new()
 	placeholder.name = fallback_name
 	return placeholder
 
 
-func _mount_scene(scene_instance: Node) -> void:
+func _transition_to(route: Route, stage_id: int, scene_instance: Node) -> Node:
+	if not is_instance_valid(scene_instance):
+		return null
 	var container: Node2D = _get_scene_container()
-	if container == null or scene_instance == null:
-		return
+	if container == null or scene_instance.get_parent() != null:
+		if scene_instance.get_parent() == null:
+			scene_instance.queue_free()
+		return null
+	_transition_seq += 1
+	var my_seq: int = _transition_seq
 	var existing_children: Array[Node] = container.get_children()
 	for child: Node in existing_children:
 		container.remove_child(child)
 		child.queue_free()
+	if my_seq != _transition_seq:
+		scene_instance.queue_free()
+		return null
+	current_route = route
+	active_stage_id = stage_id
 	container.add_child(scene_instance)
+	return scene_instance
 
 
 func _on_hub_requested() -> void:

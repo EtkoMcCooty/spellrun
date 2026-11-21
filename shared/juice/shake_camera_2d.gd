@@ -10,6 +10,7 @@ extends Camera2D
 
 var trauma: float = 0.0
 var _time: float = 0.0
+var _is_shaking: bool = false
 
 
 func _ready() -> void:
@@ -21,19 +22,31 @@ func _process(delta: float) -> void:
 
 
 func add_trauma(amount: float) -> void:
+	if not is_finite(amount) or amount <= 0.0:
+		return
 	trauma = clampf(trauma + amount, 0.0, 1.0)
 
 
 func step_shake(dt: float) -> void:
-	if trauma <= 0.0:
+	if not is_finite(trauma) or trauma <= 0.0:
+		trauma = 0.0
+		if _is_shaking:
+			offset = Vector2.ZERO
+			rotation = 0.0
+			_is_shaking = false
 		return
-	var real_dt: float = maxf(dt, 0.0) / maxf(Engine.time_scale, 0.0001)
-	trauma = maxf(trauma - decay * real_dt, 0.0)
+	var safe_dt: float = maxf(dt, 0.0) if is_finite(dt) else 0.0
+	var real_dt: float = safe_dt / maxf(Engine.time_scale, 0.0001)
+	var safe_decay: float = maxf(decay, 0.001) if is_finite(decay) else 1.2
+	trauma = maxf(trauma - safe_decay * real_dt, 0.0)
 	if trauma == 0.0:
 		offset = Vector2.ZERO
 		rotation = 0.0
+		_is_shaking = false
 		return
-	var shake: float = trauma * trauma * strength
+	_is_shaking = true
+	var safe_strength: float = clampf(strength, 0.0, 1.0) if is_finite(strength) else 1.0
+	var shake: float = trauma * trauma * safe_strength
 	_time += real_dt * 30.0
 	offset = Vector2(
 		max_offset.x * shake * sin(_time * 1.7),

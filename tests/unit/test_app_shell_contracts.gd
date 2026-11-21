@@ -23,6 +23,22 @@ func test_gear_item_validation_and_deep_clone() -> bool:
 	cloned.bonus_spell_power = 500.0
 	assert_eq(item.bonus_health, 25, "original health remains isolated after clone mutation")
 	assert_approx(item.bonus_spell_power, 12.5, 0.001, "original spell power remains isolated")
+
+	var whitespace_id: GearItemResource = item.clone_deep()
+	whitespace_id.id = &"   "
+	assert_false(whitespace_id.is_valid(), "whitespace-only id fails validation")
+
+	var inf_speed: GearItemResource = item.clone_deep()
+	inf_speed.cast_speed_multiplier = INF
+	assert_false(inf_speed.is_valid(), "infinite cast_speed_multiplier fails validation")
+
+	var nan_power: GearItemResource = item.clone_deep()
+	nan_power.bonus_spell_power = NAN
+	assert_false(nan_power.is_valid(), "NaN bonus_spell_power fails validation")
+
+	var bad_slot: GearItemResource = item.clone_deep()
+	bad_slot.slot = 99 as GearItemResource.GearSlot
+	assert_false(bad_slot.is_valid(), "out-of-enum slot fails validation")
 	return true
 
 
@@ -65,6 +81,19 @@ func test_mage_stats_base_floor_and_gear_derivation() -> bool:
 	wrong_slot_hat.slot = GearItemResource.GearSlot.ROBE
 	wrong_slot_hat.bonus_health = 500
 
+	var invalid_nan_hat := GearItemResource.new()
+	invalid_nan_hat.id = &"hat_nan"
+	invalid_nan_hat.display_name = "Corrupt Hat"
+	invalid_nan_hat.slot = GearItemResource.GearSlot.HAT
+	invalid_nan_hat.bonus_spell_power = NAN
+	invalid_nan_hat.cast_speed_multiplier = NAN
+
+	var out_of_enum_item := GearItemResource.new()
+	out_of_enum_item.id = &"accessory_99"
+	out_of_enum_item.display_name = "Out Of Enum"
+	out_of_enum_item.slot = 99 as GearItemResource.GearSlot
+	out_of_enum_item.bonus_health = 999
+
 	var equipped: Dictionary[int, GearItemResource] = {
 		GearItemResource.GearSlot.WEAPON: wand,
 		GearItemResource.GearSlot.ROBE: robe,
@@ -84,9 +113,15 @@ func test_mage_stats_base_floor_and_gear_derivation() -> bool:
 	var unsafe_equipped: Dictionary[int, GearItemResource] = {
 		GearItemResource.GearSlot.WEAPON: null,
 		GearItemResource.GearSlot.HAT: wrong_slot_hat,
+		99: out_of_enum_item,
 	}
 	var safe_stats: MageStats = MageStats.compute_from_gear(unsafe_equipped)
-	assert_eq(safe_stats.max_health, 100, "null and mismatched slots are safely ignored")
+	assert_eq(safe_stats.max_health, 100, "null, mismatched, and out-of-enum slots ignored")
+
+	var nan_safe: MageStats = MageStats.compute_from_gear(
+		{GearItemResource.GearSlot.WEAPON: wand, GearItemResource.GearSlot.HAT: invalid_nan_hat}
+	)
+	assert_approx(nan_safe.spell_power, 25.0, 0.001, "invalid NaN gear does not poison stats")
 
 	var extreme_wand := GearItemResource.new()
 	extreme_wand.id = &"wand_hyper"
@@ -118,6 +153,20 @@ func test_mage_stats_base_floor_and_gear_derivation() -> bool:
 		"cast speed is clamped to MIN_CAST_SPEED_MULTIPLIER",
 	)
 
+	var curse_robe := GearItemResource.new()
+	curse_robe.id = &"robe_cursed"
+	curse_robe.display_name = "Cursed Robe"
+	curse_robe.slot = GearItemResource.GearSlot.ROBE
+	curse_robe.bonus_health = -500
+	curse_robe.bonus_spell_power = -50.0
+	curse_robe.bonus_defence = -20.0
+	var floored: MageStats = MageStats.compute_from_gear(
+		{GearItemResource.GearSlot.ROBE: curse_robe}
+	)
+	assert_eq(floored.max_health, 1, "max_health floors at 1")
+	assert_approx(floored.spell_power, 0.0, 0.001, "spell_power floors at 0.0")
+	assert_approx(floored.defence, 0.0, 0.001, "defence floors at 0.0")
+
 	assert_approx(
 		full_stats.compute_effective_cooldown(2.7),
 		2.0,
@@ -125,16 +174,45 @@ func test_mage_stats_base_floor_and_gear_derivation() -> bool:
 		"effective cooldown divides base cooldown by cast speed",
 	)
 
-	var delta: Dictionary[StringName, float] = full_stats.delta_against(base_stats)
-	assert_approx(delta.get(&"max_health", 0.0), 65.0, 0.001, "delta_against max_health")
-	assert_approx(delta.get(&"spell_power", 0.0), 20.0, 0.001, "delta_against spell_power")
-	assert_approx(delta.get(&"defence", 0.0), 9.0, 0.001, "delta_against defence")
+	var zero_speed_stats := MageStats.new()
+	zero_speed_stats.cast_speed_multiplier = 0.0
 	assert_approx(
-		delta.get(&"cast_speed_multiplier", 0.0),
+		zero_speed_stats.compute_effective_cooldown(1.0),
+		4.0,
+		0.001,
+		"zero cast_speed clamps to MIN_CAST_SPEED_MULTIPLIER without div-by-zero",
+	)
+	assert_approx(
+		zero_speed_stats.compute_effective_cooldown(-2.0),
+		0.0,
+		0.001,
+		"negative base cooldown floors at 0.0",
+	)
+	assert_approx(
+		zero_speed_stats.compute_effective_cooldown(INF),
+		0.0,
+		0.001,
+		"non-finite base cooldown returns 0.0",
+	)
+
+	var delta: Dictionary[StringName, float] = full_stats.delta_against(base_stats)
+	assert_approx(float(delta.get(&"max_health", 0.0)), 65.0, 0.001, "delta_against max_health")
+	assert_approx(float(delta.get(&"spell_power", 0.0)), 20.0, 0.001, "delta_against spell_power")
+	assert_approx(float(delta.get(&"defence", 0.0)), 9.0, 0.001, "delta_against defence")
+	assert_approx(
+		float(delta.get(&"cast_speed_multiplier", 0.0)),
 		0.35,
 		0.001,
 		"delta_against cast_speed_multiplier",
 	)
+
+	var null_delta: Dictionary[StringName, float] = full_stats.delta_against(null)
+	assert_approx(float(null_delta.get(&"max_health", 0.0)), 65.0, 0.001, "delta_against(null)")
+
+	var cloned_stats: MageStats = full_stats.clone_deep()
+	assert_ne(cloned_stats, full_stats, "MageStats clone_deep creates distinct copy")
+	cloned_stats.max_health = 999
+	assert_eq(full_stats.max_health, 165, "original MageStats isolated from clone")
 	return true
 
 
@@ -157,64 +235,108 @@ func test_spell_resource_validation_and_scaling() -> bool:
 	assert_false(invalid_spell.is_valid(), "unknown delivery_type fails validation")
 	assert_true(spell.is_valid(), "original spell unaffected by clone mutation")
 
+	var ws_element: SpellResource = spell.clone_deep()
+	ws_element.element = &"  "
+	assert_false(ws_element.is_valid(), "whitespace-only element fails validation")
+
+	var bad_cd: SpellResource = spell.clone_deep()
+	bad_cd.cooldown_sec = 0.0
+	assert_false(bad_cd.is_valid(), "zero cooldown fails validation")
+
+	var inf_dmg: SpellResource = spell.clone_deep()
+	inf_dmg.base_damage = INF
+	assert_false(inf_dmg.is_valid(), "infinite base_damage fails validation")
+
 	var stats := MageStats.new()
 	stats.spell_power = 25.0
 	var scaled: float = spell.compute_scaled_damage(stats)
 	assert_true(scaled > spell.base_damage, "spell power increases scaled damage")
 	assert_approx(scaled, 45.0, 0.001, "scaled damage equals base_damage + spell_power")
+	assert_approx(spell.compute_scaled_damage(null), 20.0, 0.001, "null stats uses base_damage")
 	return true
 
 
 func test_game_events_autoload_and_signals() -> bool:
-	var tree: SceneTree = Engine.get_main_loop() as SceneTree
-	assert_not_null(tree, "SceneTree main loop is available")
-	var bus: Node = tree.root.get_node_or_null("GameEvents")
-	assert_not_null(bus, "GameEvents autoload singleton is registered in SceneTree.root")
-	if bus == null:
-		return true
+	assert_true(is_instance_valid(GameEvents), "GameEvents autoload singleton is available")
+
+	var declared_signals: Array[StringName] = [
+		&"gear_equipped",
+		&"stats_recalculated",
+		&"spell_cast_requested",
+		&"spell_cast",
+		&"spell_fused",
+		&"currency_changed",
+		&"stage_requested",
+		&"hub_requested",
+		&"stage_completed",
+		&"boss_defeated",
+		&"player_defeated",
+		&"feedback_requested",
+		&"save_requested",
+		&"save_loaded",
+	]
+	for sig_name: StringName in declared_signals:
+		assert_true(GameEvents.has_signal(sig_name), "GameEvents declares signal %s" % sig_name)
 
 	var received: Dictionary = {
 		"gear_slot": -1,
+		"gear_item": null,
 		"stats": null,
 		"stage_id": -1,
 		"hub": false,
 		"feedback_tier": &"",
+		"feedback_pos": Vector2.ZERO,
+		"currency": -1,
+		"boss_id": &"",
 	}
 
-	var on_gear := func(slot: int, _item: GearItemResource) -> void: received["gear_slot"] = slot
+	var on_gear := func(slot: int, item: GearItemResource) -> void:
+		received["gear_slot"] = slot
+		received["gear_item"] = item
 	var on_stats := func(s: MageStats) -> void: received["stats"] = s
 	var on_stage := func(id: int) -> void: received["stage_id"] = id
 	var on_hub := func() -> void: received["hub"] = true
-	var on_feedback := func(tier: StringName, _pos: Vector2) -> void:
+	var on_feedback := func(tier: StringName, pos: Vector2) -> void:
 		received["feedback_tier"] = tier
+		received["feedback_pos"] = pos
+	var on_currency := func(balance: int, _delta: int) -> void: received["currency"] = balance
+	var on_boss := func(boss_id: StringName, _stage_id: int) -> void: received["boss_id"] = boss_id
 
-	bus.connect("gear_equipped", on_gear)
-	bus.connect("stats_recalculated", on_stats)
-	bus.connect("stage_requested", on_stage)
-	bus.connect("hub_requested", on_hub)
-	bus.connect("feedback_requested", on_feedback)
+	GameEvents.gear_equipped.connect(on_gear)
+	GameEvents.stats_recalculated.connect(on_stats)
+	GameEvents.stage_requested.connect(on_stage)
+	GameEvents.hub_requested.connect(on_hub)
+	GameEvents.feedback_requested.connect(on_feedback)
+	GameEvents.currency_changed.connect(on_currency)
+	GameEvents.boss_defeated.connect(on_boss)
 
 	var sample_gear := GearItemResource.new()
 	var sample_stats := MageStats.new()
-	bus.emit_signal("gear_equipped", GearItemResource.GearSlot.ROBE, sample_gear)
-	bus.emit_signal("stats_recalculated", sample_stats)
-	bus.emit_signal("stage_requested", 2)
-	bus.emit_signal("hub_requested")
-	bus.emit_signal("feedback_requested", &"large", Vector2(120.0, 40.0))
+	GameEvents.gear_equipped.emit(GearItemResource.GearSlot.ROBE, sample_gear)
+	GameEvents.stats_recalculated.emit(sample_stats)
+	GameEvents.stage_requested.emit(2)
+	GameEvents.hub_requested.emit()
+	GameEvents.feedback_requested.emit(&"large", Vector2(120.0, 40.0))
+	GameEvents.currency_changed.emit(250, 50)
+	GameEvents.boss_defeated.emit(&"boss_1", 1)
 
-	assert_eq(
-		received["gear_slot"], GearItemResource.GearSlot.ROBE, "gear_equipped signal received"
-	)
+	assert_eq(received["gear_slot"], GearItemResource.GearSlot.ROBE, "gear_equipped slot received")
+	assert_eq(received["gear_item"], sample_gear, "gear_equipped item payload received")
 	assert_eq(received["stats"], sample_stats, "stats_recalculated signal received")
 	assert_eq(received["stage_id"], 2, "stage_requested signal received")
 	assert_true(bool(received["hub"]), "hub_requested signal received")
-	assert_eq(received["feedback_tier"], &"large", "feedback_requested signal received")
+	assert_eq(received["feedback_tier"], &"large", "feedback_requested tier received")
+	assert_eq(received["feedback_pos"], Vector2(120.0, 40.0), "feedback_requested pos received")
+	assert_eq(received["currency"], 250, "currency_changed signal received")
+	assert_eq(received["boss_id"], &"boss_1", "boss_defeated signal received")
 
-	bus.disconnect("gear_equipped", on_gear)
-	bus.disconnect("stats_recalculated", on_stats)
-	bus.disconnect("stage_requested", on_stage)
-	bus.disconnect("hub_requested", on_hub)
-	bus.disconnect("feedback_requested", on_feedback)
+	GameEvents.gear_equipped.disconnect(on_gear)
+	GameEvents.stats_recalculated.disconnect(on_stats)
+	GameEvents.stage_requested.disconnect(on_stage)
+	GameEvents.hub_requested.disconnect(on_hub)
+	GameEvents.feedback_requested.disconnect(on_feedback)
+	GameEvents.currency_changed.disconnect(on_currency)
+	GameEvents.boss_defeated.disconnect(on_boss)
 	return true
 
 
@@ -226,6 +348,10 @@ func test_shake_camera_trauma_decay_and_rest() -> bool:
 
 	assert_false(cam.ignore_rotation, "ShakeCamera2D disables ignore_rotation so roll works")
 	cam.decay = 2.0
+	cam.add_trauma(-0.5)
+	assert_approx(cam.trauma, 0.0, 0.0001, "negative trauma addition is ignored")
+	cam.add_trauma(NAN)
+	assert_approx(cam.trauma, 0.0, 0.0001, "NaN trauma addition is ignored")
 	cam.add_trauma(0.6)
 	cam.add_trauma(0.8)
 	assert_approx(cam.trauma, 1.0, 0.001, "trauma clamps at 1.0")
@@ -240,6 +366,13 @@ func test_shake_camera_trauma_decay_and_rest() -> bool:
 	)
 	Engine.time_scale = previous_scale
 
+	# Verify external trauma reset still snaps offset and rotation to exact rest.
+	cam.trauma = 0.0
+	cam.step_shake(0.016)
+	assert_eq(cam.offset, Vector2.ZERO, "external trauma reset zeroes camera offset")
+	assert_approx(cam.rotation, 0.0, 0.0001, "external trauma reset zeroes camera rotation")
+
+	cam.add_trauma(1.0)
 	var step_count: int = 0
 	var max_steps: int = 20
 	while cam.trauma > 0.0 and step_count < max_steps:
@@ -273,22 +406,20 @@ func test_juice_helpers_hit_stop_overlap_and_squash_pop() -> bool:
 
 	var tree: SceneTree = Engine.get_main_loop() as SceneTree
 	await tree.process_frame
+	var previous_scale: float = Engine.time_scale
 
-	var juice := JuiceHelpers.new()
-	juice.trigger_hit_stop(tree, 0.05, 0.05)
+	# Case 1: Shorter freeze followed by longer freeze restores after the longer freeze.
+	JuiceHelpers.trigger_hit_stop(tree, 0.05, 0.05)
 	assert_approx(Engine.time_scale, 0.05, 0.001, "first hit-stop slows Engine.time_scale")
-
 	await tree.create_timer(0.03, true, false, true).timeout
-	juice.trigger_hit_stop(tree, 0.08, 0.05)
-
-	await tree.create_timer(0.035, true, false, true).timeout
+	JuiceHelpers.trigger_hit_stop(tree, 0.08, 0.05)
+	await tree.create_timer(0.04, true, false, true).timeout
 	assert_approx(
 		Engine.time_scale,
 		0.05,
 		0.001,
 		"overlapping second hit-stop stays slowed after first timer elapses",
 	)
-
 	await tree.create_timer(0.07, true, false, true).timeout
 	assert_approx(
 		Engine.time_scale,
@@ -296,15 +427,50 @@ func test_juice_helpers_hit_stop_overlap_and_squash_pop() -> bool:
 		0.001,
 		"Engine.time_scale restores to 1.0 after longer overlapping hit-stop",
 	)
-	juice.reset_time_scale()
 
+	# Case 2: Longer freeze followed by shorter freeze must NOT end early.
+	JuiceHelpers.trigger_hit_stop(tree, 0.12, 0.05)
+	await tree.create_timer(0.03, true, false, true).timeout
+	JuiceHelpers.trigger_hit_stop(tree, 0.03, 0.1)
+	await tree.create_timer(0.045, true, false, true).timeout
+	assert_approx(
+		Engine.time_scale,
+		0.05,
+		0.001,
+		"shorter overlapping hit-stop preserves remaining freeze duration",
+	)
+	await tree.create_timer(0.075, true, false, true).timeout
+	assert_approx(
+		Engine.time_scale,
+		1.0,
+		0.001,
+		"Engine.time_scale restores to 1.0 after longer initial freeze completes",
+	)
+	JuiceHelpers.reset_time_scale()
+	Engine.time_scale = previous_scale
+
+	# Squash pop guards unparented nodes cleanly.
+	var unparented := Node2D.new()
+	var null_tw: Tween = JuiceHelpers.apply_squash_pop(unparented)
+	assert_null(null_tw, "apply_squash_pop ignores nodes outside SceneTree")
+	assert_eq(unparented.scale, Vector2.ONE, "unparented node scale remains undeformed")
+	unparented.free()
+
+	# Re-popping kills the prior tween and settles back to Vector2.ONE before timeout.
 	var pop_node := Node2D.new()
 	tree.root.add_child(pop_node)
-	var tw: Tween = JuiceHelpers.apply_squash_pop(pop_node, Vector2(1.3, 0.7), 0.06)
+	var tw_first: Tween = JuiceHelpers.apply_squash_pop(pop_node, Vector2(1.3, 0.7), 0.12)
+	var tw: Tween = JuiceHelpers.apply_squash_pop(pop_node, Vector2(1.4, 0.6), 0.06, tw_first)
 	assert_not_null(tw, "apply_squash_pop returns active Tween")
-	await tw.finished
-	assert_approx(pop_node.scale.x, 1.0, 0.01, "squash/stretch pop returns X scale to 1.0")
-	assert_approx(pop_node.scale.y, 1.0, 0.01, "squash/stretch pop returns Y scale to 1.0")
+	if tw_first != null:
+		assert_false(tw_first.is_valid(), "re-popping kills previous Tween cleanly")
+	if tw != null:
+		var deadline_usec: int = Time.get_ticks_usec() + 500_000
+		while tw.is_running() and Time.get_ticks_usec() < deadline_usec:
+			await tree.process_frame
+		assert_false(tw.is_running(), "squash/stretch tween finishes before timeout")
+		assert_approx(pop_node.scale.x, 1.0, 0.01, "squash/stretch pop returns X scale to 1.0")
+		assert_approx(pop_node.scale.y, 1.0, 0.01, "squash/stretch pop returns Y scale to 1.0")
 	pop_node.queue_free()
 
 	var kb_right: Vector2 = JuiceHelpers.compute_knockback_velocity(
@@ -312,6 +478,16 @@ func test_juice_helpers_hit_stop_overlap_and_squash_pop() -> bool:
 	)
 	assert_approx(kb_right.x, 200.0, 0.001, "knockback pushes target away from source")
 	assert_approx(kb_right.y, -100.0, 0.001, "knockback applies upward lift")
+
+	var kb_coincident: Vector2 = JuiceHelpers.compute_knockback_velocity(
+		Vector2(20.0, 0.0), Vector2(20.0, 0.0), 150.0, -80.0
+	)
+	assert_approx(kb_coincident.x, 150.0, 0.001, "coincident knockback defaults rightwards")
+	assert_eq(
+		JuiceHelpers.compute_knockback_velocity(Vector2.ZERO, Vector2(10.0, 0.0), 0.0),
+		Vector2.ZERO,
+		"zero-force knockback returns Vector2.ZERO",
+	)
 
 	await tree.process_frame
 	return true
@@ -339,17 +515,31 @@ func test_app_router_hub_and_stage_navigation() -> bool:
 	await tree.process_frame
 	assert_false(is_instance_valid(hub_scene), "previous Hub scene is freed on transition")
 
-	var bus: Node = tree.root.get_node_or_null("GameEvents")
-	assert_not_null(bus, "GameEvents available for router signal navigation")
-	if bus != null:
-		bus.emit_signal("stage_requested", 2)
-		assert_eq(main_node.get("active_stage_id"), 2, "GameEvents.stage_requested mounts Stage 2")
-		await tree.process_frame
-		assert_false(is_instance_valid(stage1_scene), "Stage 1 scene freed when entering Stage 2")
+	assert_null(main_node.call("navigate_to_stage", 0), "invalid stage_id 0 is rejected")
+	assert_null(main_node.call("navigate_to_stage", -1), "negative stage_id is rejected")
+	assert_eq(main_node.get("active_stage_id"), 1, "active_stage_id unchanged on invalid stage")
 
-		bus.emit_signal("hub_requested")
-		assert_eq(main_node.get("current_route"), 0, "GameEvents.hub_requested returns to HUB")
-		assert_not_null(main_node.call("get_active_scene"), "Hub scene re-mounted via signal")
+	GameEvents.stage_requested.emit(2)
+	await tree.process_frame
+	assert_eq(main_node.get("active_stage_id"), 2, "GameEvents.stage_requested mounts Stage 2")
+	assert_false(is_instance_valid(stage1_scene), "Stage 1 scene freed when entering Stage 2")
+
+	GameEvents.hub_requested.emit()
+	await tree.process_frame
+	assert_eq(main_node.get("current_route"), 0, "GameEvents.hub_requested returns to HUB")
+	assert_not_null(main_node.call("get_active_scene"), "Hub scene re-mounted via signal")
+
+	var stage1_factory := func() -> Node:
+		var custom := Node2D.new()
+		custom.name = "CustomStage1"
+		return custom
+	main_node.call("register_route", &"stage_1", stage1_factory)
+	var custom_stage: Node = main_node.call("navigate_to_stage", 1)
+	assert_not_null(custom_stage, "registered route factory produces stage scene")
+	assert_eq(custom_stage.name, "CustomStage1", "registered factory overrides placeholder")
+
+	main_node.call("register_route", &"", Callable())
+	assert_not_null(main_node.call("navigate_to_hub"), "invalid route registration is ignored")
 
 	main_node.queue_free()
 	await tree.process_frame
