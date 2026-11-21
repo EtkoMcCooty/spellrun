@@ -27,6 +27,7 @@ jobs:
         with:
           python-version: "3.15"
           cache: pip
+          cache-dependency-path: requirements-dev.txt
 
       - name: Install gdtoolkit
         run: python -m pip install --no-cache-dir -r requirements-dev.txt
