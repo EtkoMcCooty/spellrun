@@ -1,0 +1,172 @@
+class_name SaveProfile
+extends Resource
+
+## Versioned offline save profile matching docs/ARCHITECTURE.md Section 3.3.
+
+const SCHEMA_VERSION: int = 1
+const STARTER_GEAR_IDS: Array[String] = ["wand_apprentice", "robe_initiate", "hat_novice"]
+const STARTER_SPELL_IDS: Array[String] = ["firebolt", "frost_shard"]
+const STARTER_STAGE: int = 1
+
+@export var version: int = SCHEMA_VERSION
+@export var currency: int = 0
+@export var owned_gear_ids: Array[String] = []
+@export var equipped_gear_by_slot: Dictionary[int, String] = {}
+@export var unlocked_spell_ids: Array[String] = []
+@export var equipped_spell_ids: Array[String] = []
+@export var highest_unlocked_stage: int = STARTER_STAGE
+
+
+static func create_starter() -> SaveProfile:
+	var profile := SaveProfile.new()
+	profile.version = SCHEMA_VERSION
+	profile.currency = 0
+	profile.owned_gear_ids.assign(STARTER_GEAR_IDS)
+	profile.equipped_gear_by_slot = {
+		int(GearItemResource.GearSlot.WEAPON): "wand_apprentice",
+		int(GearItemResource.GearSlot.ROBE): "robe_initiate",
+		int(GearItemResource.GearSlot.HAT): "hat_novice",
+	}
+	profile.unlocked_spell_ids.assign(STARTER_SPELL_IDS)
+	profile.equipped_spell_ids.assign([STARTER_SPELL_IDS[0]])
+	profile.highest_unlocked_stage = STARTER_STAGE
+	return profile
+
+
+static func from_dictionary(raw: Variant) -> SaveProfile:
+	if not (raw is Dictionary):
+		push_warning("SaveProfile expected Dictionary root; falling back to starter profile.")
+		return create_starter()
+
+	var data: Dictionary = raw
+	if not _is_supported_version(data.get("version", -1)):
+		push_warning("SaveProfile schema version mismatch; falling back to starter profile.")
+		return create_starter()
+
+	var profile := SaveProfile.new()
+	profile.version = SCHEMA_VERSION
+	profile.currency = _sanitise_int(data.get("currency", 0), 0, 0)
+	profile.highest_unlocked_stage = _sanitise_int(
+		data.get("highest_unlocked_stage", STARTER_STAGE),
+		STARTER_STAGE,
+		STARTER_STAGE,
+	)
+
+	profile.owned_gear_ids = _sanitise_string_list(data.get("owned_gear_ids", []))
+	if profile.owned_gear_ids.is_empty():
+		profile.owned_gear_ids.assign(STARTER_GEAR_IDS)
+
+	profile.equipped_gear_by_slot = _sanitise_equipped_gear(
+		data.get("equipped_gear_by_slot", {}),
+		profile.owned_gear_ids,
+	)
+
+	profile.unlocked_spell_ids = _sanitise_string_list(data.get("unlocked_spell_ids", []))
+	if profile.unlocked_spell_ids.is_empty():
+		profile.unlocked_spell_ids.assign(STARTER_SPELL_IDS)
+
+	var candidate_spells: Array[String] = _sanitise_string_list(data.get("equipped_spell_ids", []))
+	var valid_equipped: Array[String] = []
+	for spell_id: String in candidate_spells:
+		if spell_id in profile.unlocked_spell_ids:
+			valid_equipped.append(spell_id)
+	if valid_equipped.is_empty():
+		valid_equipped.append(profile.unlocked_spell_ids[0])
+	profile.equipped_spell_ids = valid_equipped
+	return profile
+
+
+static func _is_supported_version(raw_version: Variant) -> bool:
+	if raw_version is int:
+		return (raw_version as int) == SCHEMA_VERSION
+	if raw_version is float:
+		var ver_float: float = raw_version
+		return (
+			is_finite(ver_float)
+			and floorf(ver_float) == ver_float
+			and int(ver_float) == SCHEMA_VERSION
+		)
+	return false
+
+
+static func _sanitise_int(raw_value: Variant, min_value: int, fallback: int) -> int:
+	if raw_value is int:
+		return maxi(raw_value as int, min_value)
+	if raw_value is float:
+		var num: float = raw_value
+		if not is_finite(num):
+			return fallback
+		return maxi(int(num), min_value)
+	return fallback
+
+
+static func _sanitise_string_list(raw_list: Variant) -> Array[String]:
+	var cleaned: Array[String] = []
+	if not (raw_list is Array):
+		return cleaned
+	var items: Array = raw_list
+	for entry: Variant in items:
+		if not (entry is String):
+			continue
+		var text: String = (entry as String).strip_edges()
+		if not text.is_empty() and not (text in cleaned):
+			cleaned.append(text)
+	return cleaned
+
+
+static func _sanitise_equipped_gear(
+	raw_slots: Variant, owned_gear: Array[String]
+) -> Dictionary[int, String]:
+	var sanitised: Dictionary[int, String] = {}
+	if not (raw_slots is Dictionary):
+		return sanitised
+	var slots_dict: Dictionary = raw_slots
+	for raw_key: Variant in slots_dict:
+		var slot_id: int = _parse_slot_key(raw_key)
+		if not GearItemResource.is_valid_slot(slot_id):
+			continue
+		var raw_gear: Variant = slots_dict[raw_key]
+		if not (raw_gear is String):
+			continue
+		var gear_id: String = (raw_gear as String).strip_edges()
+		if gear_id.is_empty() or not (gear_id in owned_gear):
+			continue
+		sanitised[slot_id] = gear_id
+	return sanitised
+
+
+static func _parse_slot_key(raw_key: Variant) -> int:
+	if raw_key is int:
+		return raw_key as int
+	if raw_key is float:
+		var num: float = raw_key
+		if is_finite(num) and floorf(num) == num:
+			return int(num)
+		return -1
+	if raw_key is String:
+		var key_str: String = (raw_key as String).strip_edges()
+		if key_str.is_valid_int():
+			return int(key_str)
+	return -1
+
+
+func to_dictionary() -> Dictionary:
+	var gear_copy: Array[String] = []
+	gear_copy.assign(owned_gear_ids)
+	var unlocked_copy: Array[String] = []
+	unlocked_copy.assign(unlocked_spell_ids)
+	var equipped_spells_copy: Array[String] = []
+	equipped_spells_copy.assign(equipped_spell_ids)
+	return {
+		"version": version,
+		"currency": currency,
+		"owned_gear_ids": gear_copy,
+		"equipped_gear_by_slot": equipped_gear_by_slot.duplicate(),
+		"unlocked_spell_ids": unlocked_copy,
+		"equipped_spell_ids": equipped_spells_copy,
+		"highest_unlocked_stage": highest_unlocked_stage,
+	}
+
+
+func clone_deep() -> SaveProfile:
+	return SaveProfile.from_dictionary(to_dictionary())
