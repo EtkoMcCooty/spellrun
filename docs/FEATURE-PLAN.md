@@ -44,7 +44,7 @@ This vertical slice implements offline-first JSON save persistence strictly unde
 * **Target Layer / Slice:** `features/save_system/` (`save_profile.gd`, `save_manager.gd`) + `tests/integration/test_save_system.gd`.
 * **State & Runtime Flow:** `SaveManager` connects via typed `Callable` handlers to `GameEvents` signals (`save_requested`, `currency_changed`, `gear_equipped`, `spell_fused`, `stage_completed`) in `_ready()`, updates `current_profile` in memory, writes atomically to `user://`, and disconnects cleanly in `_exit_tree()`.
 * **Data & Storage Contract:** Strictly `user://save_data.json` (never `res://`), versioned JSON (`version: 1`) matching `docs/ARCHITECTURE.md` §3.3 (`currency`, `owned_gear_ids`, `equipped_gear_by_slot`, `unlocked_spell_ids`, `equipped_spell_ids`, `highest_unlocked_stage`), staged via `.tmp` write and `DirAccess` rename.
-* **Verified Dependencies & Idioms (`docs/RESEARCH.md`):** Godot `4.7.2.stable`, GDScript 2.0 static typing (`Array[String]`, `Dictionary[int, String]`, `@export`, `Callable` signal connections, `FileAccess`, `DirAccess`, `JSON.stringify` / `JSON.parse_string`, `is_finite()` float guards). Audit verified `2026-11-21` (0 days old).
+* **Verified Dependencies & Idioms (`docs/RESEARCH.md`):** Godot `4.7.2.stable`, GDScript 2.0 static typing (`Array[String]`, `Dictionary[int, String]`, `@export`, `Callable` signal connections, `FileAccess`, `DirAccess`, `JSON.stringify` / `JSON.new().parse`, `is_finite()` float guards). Audit verified `2026-11-21` (0 days old).
 * **Significant Architectural Decisions:** None — directly realises `docs/adr/0003-offline-save-persistence-and-vertical-slices.md`.
 * **Project Conventions & Safety Rules (`GEMINI.md`):** UK English copy/comments (`sanitise`, `serialise`), zero `res://` writes, path-traversal protection (`..` rejected), strict `gdlint`/`gdformat` compliance, zero `untyped_declaration` / `unsafe_*` warnings.
 
@@ -56,6 +56,8 @@ This vertical slice implements offline-first JSON save persistence strictly unde
 | :--- | :--- | :--- |
 | `[C]` | `features/save_system/save_profile.gd` | Pure versioned `SaveProfile` `Resource` with starter defaults, sanitisation, & cloning |
 | `[C]` | `features/save_system/save_manager.gd` | Atomic `user://` JSON persistence `Node` and `GameEvents` save/load listeners |
+| `[M]` | `main.tscn` | Mount persistent `SaveManager` child node under `Main` |
+| `[M]` | `main.gd` | Ensure `SaveManager` mounts and runs `load_or_init_profile()` after Hub mount |
 | `[C]` | `tests/integration/test_save_system.gd` | Integration & round-trip test suite using isolated `user://test_save_*.json` files |
 | `[D]` | `tests/integration/.gitkeep` | Replaced once `tests/integration/test_save_system.gd` populates the directory |
 
