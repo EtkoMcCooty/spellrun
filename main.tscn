@@ -1,8 +1,12 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://main.gd" id="1_main"]
+[ext_resource type="Script" path="res://features/save_system/save_manager.gd" id="2_save_manager"]
 
 [node name="Main" type="Node2D" unique_id=1634416093]
 script = ExtResource("1_main")
 
 [node name="SceneContainer" type="Node2D" parent="." unique_id=961596359]
+
+[node name="SaveManager" type="Node" parent="." unique_id=701325679]
+script = ExtResource("2_save_manager")

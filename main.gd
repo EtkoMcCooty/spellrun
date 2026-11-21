@@ -1,6 +1,6 @@
 extends Node2D
 
-## Root application shell managing Hub and Stage scene transitions via GameEvents.
+## Root application shell managing Hub, Stage transitions, and persistent SaveManager.
 
 enum Route {
 	HUB,
@@ -12,6 +12,7 @@ const ROUTE_STAGE_PREFIX: String = "stage_"
 
 var current_route: Route = Route.HUB
 var active_stage_id: int = 0
+var save_manager: SaveManager = null
 var _route_factories: Dictionary[StringName, Callable] = {}
 var _transition_seq: int = 0
 
@@ -20,7 +21,10 @@ var _transition_seq: int = 0
 
 func _ready() -> void:
 	_connect_events()
+	save_manager = _ensure_save_manager()
 	navigate_to_hub()
+	if is_instance_valid(save_manager):
+		save_manager.load_or_init_profile()
 
 
 func _exit_tree() -> void:
@@ -58,22 +62,41 @@ func get_active_scene() -> Node:
 	return active
 
 
+func _ensure_save_manager() -> SaveManager:
+	var existing: Node = get_node_or_null("SaveManager")
+	if existing is SaveManager:
+		return existing as SaveManager
+	if existing != null:
+		remove_child(existing)
+		existing.queue_free()
+	var mgr := SaveManager.new()
+	mgr.name = "SaveManager"
+	add_child(mgr)
+	return mgr
+
+
 func _connect_events() -> void:
-	if not is_instance_valid(GameEvents):
+	var bus: Node = get_node_or_null("/root/GameEvents")
+	if bus == null:
 		return
-	if not GameEvents.hub_requested.is_connected(_on_hub_requested):
-		GameEvents.hub_requested.connect(_on_hub_requested, CONNECT_DEFERRED)
-	if not GameEvents.stage_requested.is_connected(_on_stage_requested):
-		GameEvents.stage_requested.connect(_on_stage_requested, CONNECT_DEFERRED)
+	var hub_sig := Signal(bus, &"hub_requested")
+	if bus.has_signal(&"hub_requested") and not hub_sig.is_connected(_on_hub_requested):
+		hub_sig.connect(_on_hub_requested, CONNECT_DEFERRED)
+	var stage_sig := Signal(bus, &"stage_requested")
+	if bus.has_signal(&"stage_requested") and not stage_sig.is_connected(_on_stage_requested):
+		stage_sig.connect(_on_stage_requested, CONNECT_DEFERRED)
 
 
 func _disconnect_events() -> void:
-	if not is_instance_valid(GameEvents):
+	var bus: Node = get_node_or_null("/root/GameEvents")
+	if bus == null:
 		return
-	if GameEvents.hub_requested.is_connected(_on_hub_requested):
-		GameEvents.hub_requested.disconnect(_on_hub_requested)
-	if GameEvents.stage_requested.is_connected(_on_stage_requested):
-		GameEvents.stage_requested.disconnect(_on_stage_requested)
+	var hub_sig := Signal(bus, &"hub_requested")
+	if bus.has_signal(&"hub_requested") and hub_sig.is_connected(_on_hub_requested):
+		hub_sig.disconnect(_on_hub_requested)
+	var stage_sig := Signal(bus, &"stage_requested")
+	if bus.has_signal(&"stage_requested") and stage_sig.is_connected(_on_stage_requested):
+		stage_sig.disconnect(_on_stage_requested)
 
 
 func _get_scene_container() -> Node2D:
