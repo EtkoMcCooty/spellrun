@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="GearItemResource" format=3]
+
+[ext_resource type="Script" path="res://shared/models/gear_item_resource.gd" id="1_gear"]
+
+[resource]
+script = ExtResource("1_gear")
+id = &"robe_astral"
+display_name = "Astral Silk Mantle"
+slot = 1
+bonus_health = 60
+bonus_spell_power = 8.0
+bonus_defence = 10.0
+cast_speed_multiplier = 1.1

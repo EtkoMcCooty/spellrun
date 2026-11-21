@@ -1,0 +1,448 @@
+class_name GearInventoryPanel
+extends Control
+
+## Responsive landscape gear loadout and live MageStats delta preview UI.
+
+signal slot_selected(slot: int)
+signal candidate_selected(gear_id: StringName, deltas: Dictionary)
+signal loadout_changed(slot: int, item: GearItemResource, stats: MageStats)
+
+const SLOT_LABELS: Dictionary[int, String] = {
+	int(GearItemResource.GearSlot.WEAPON): "Wand / Staff",
+	int(GearItemResource.GearSlot.ROBE): "Robe",
+	int(GearItemResource.GearSlot.HAT): "Hat",
+}
+
+var inventory: GearInventory = null
+var selected_slot: int = int(GearItemResource.GearSlot.WEAPON)
+var selected_candidate_id: StringName = &""
+
+var _button_tweens: Dictionary[int, Tween] = {}
+var _candidate_bindings: Array[Dictionary] = []
+var _weapon_slot_cb: Callable = select_slot.bind(int(GearItemResource.GearSlot.WEAPON))
+var _robe_slot_cb: Callable = select_slot.bind(int(GearItemResource.GearSlot.ROBE))
+var _hat_slot_cb: Callable = select_slot.bind(int(GearItemResource.GearSlot.HAT))
+
+@onready var gear_icon_rect: TextureRect = $SafeMargin/MainLayout/HeaderRow/GearIconRect
+@onready var weapon_slot_button: Button = (
+	get_node("SafeMargin/MainLayout/ContentColumns/SlotsColumn/WeaponSlotButton") as Button
+)
+@onready var robe_slot_button: Button = (
+	get_node("SafeMargin/MainLayout/ContentColumns/SlotsColumn/RobeSlotButton") as Button
+)
+@onready var hat_slot_button: Button = (
+	get_node("SafeMargin/MainLayout/ContentColumns/SlotsColumn/HatSlotButton") as Button
+)
+@onready var unequip_slot_button: Button = (
+	get_node("SafeMargin/MainLayout/ContentColumns/SlotsColumn/UnequipSlotButton") as Button
+)
+@onready var slot_header_label: Label = (
+	get_node("SafeMargin/MainLayout/ContentColumns/ItemsColumn/SlotHeaderLabel") as Label
+)
+@onready var item_list_container: VBoxContainer = (
+	get_node("SafeMargin/MainLayout/ContentColumns/ItemsColumn/ItemListContainer") as VBoxContainer
+)
+@onready var equip_selected_button: Button = (
+	get_node("SafeMargin/MainLayout/ContentColumns/ItemsColumn/EquipSelectedButton") as Button
+)
+@onready var health_stat_label: Label = (
+	get_node("SafeMargin/MainLayout/ContentColumns/StatsColumn/HealthStatLabel") as Label
+)
+@onready var spell_power_stat_label: Label = (
+	get_node("SafeMargin/MainLayout/ContentColumns/StatsColumn/SpellPowerStatLabel") as Label
+)
+@onready var defence_stat_label: Label = (
+	get_node("SafeMargin/MainLayout/ContentColumns/StatsColumn/DefenceStatLabel") as Label
+)
+@onready var cast_speed_stat_label: Label = (
+	get_node("SafeMargin/MainLayout/ContentColumns/StatsColumn/CastSpeedStatLabel") as Label
+)
+@onready var delta_preview_label: Label = (
+	get_node("SafeMargin/MainLayout/ContentColumns/StatsColumn/DeltaPreviewLabel") as Label
+)
+
+
+static func format_stat_deltas(deltas: Dictionary[StringName, float]) -> String:
+	var hp_raw: float = deltas.get(&"max_health", 0.0)
+	var sp_raw: float = deltas.get(&"spell_power", 0.0)
+	var def_raw: float = deltas.get(&"defence", 0.0)
+	var spd_raw: float = deltas.get(&"cast_speed_multiplier", 0.0)
+
+	var hp: float = hp_raw if is_finite(hp_raw) else 0.0
+	var sp: float = sp_raw if is_finite(sp_raw) else 0.0
+	var def: float = def_raw if is_finite(def_raw) else 0.0
+	var spd: float = spd_raw if is_finite(spd_raw) else 0.0
+
+	var hp_txt: String = "%+d" % int(roundf(hp))
+	var sp_txt: String = "%+.1f" % sp
+	var def_txt: String = "%+.1f" % def
+	var spd_txt: String = "%+.2fx" % spd
+	return "HP %s | SP %s | DEF %s | SPD %s" % [hp_txt, sp_txt, def_txt, spd_txt]
+
+
+func _enter_tree() -> void:
+	if is_node_ready():
+		_connect_controls()
+		refresh_ui()
+
+
+func _ready() -> void:
+	_ensure_inventory()
+	_sync_default_candidate_for_slot(selected_slot)
+	_connect_controls()
+	refresh_ui()
+
+
+func _exit_tree() -> void:
+	_disconnect_controls()
+	_cleanup_button_tweens()
+
+
+func select_slot(slot: int) -> void:
+	if not GearItemResource.is_valid_slot(slot):
+		return
+	selected_slot = slot
+	_pop_button(_button_for_slot(slot))
+	_sync_default_candidate_for_slot(slot)
+	slot_selected.emit(slot)
+	refresh_ui()
+
+
+func select_candidate(gear_id: StringName) -> void:
+	var inv: GearInventory = _ensure_inventory()
+	if gear_id != &"" and inv.has_item(gear_id):
+		var item: GearItemResource = inv.get_item(gear_id)
+		if item != null and int(item.slot) != selected_slot:
+			selected_slot = int(item.slot)
+	selected_candidate_id = gear_id
+	var deltas: Dictionary[StringName, float] = (
+		inv.compute_stat_deltas_for_item(gear_id) if gear_id != &"" else {}
+	)
+	refresh_ui()
+	candidate_selected.emit(gear_id, deltas)
+
+
+func equip_item(gear_id: StringName) -> bool:
+	var inv: GearInventory = _ensure_inventory()
+	if not inv.equip_item(gear_id):
+		return false
+	var equipped: GearItemResource = inv.get_item(gear_id)
+	if equipped == null:
+		return false
+	selected_slot = int(equipped.slot)
+	selected_candidate_id = gear_id
+	var stats: MageStats = inv.get_current_stats()
+	_emit_loadout_update(selected_slot, equipped, stats)
+	refresh_ui()
+	return true
+
+
+func equip_selected_candidate() -> bool:
+	_pop_button(equip_selected_button)
+	if selected_candidate_id == &"":
+		return false
+	return equip_item(selected_candidate_id)
+
+
+func unequip_active_slot() -> bool:
+	_pop_button(unequip_slot_button)
+	return unequip_slot(selected_slot)
+
+
+func unequip_slot(slot: int) -> bool:
+	var inv: GearInventory = _ensure_inventory()
+	if not inv.unequip_slot(slot):
+		return false
+	_sync_default_candidate_for_slot(slot)
+	var stats: MageStats = inv.get_current_stats()
+	_emit_loadout_update(slot, null, stats)
+	refresh_ui()
+	return true
+
+
+func unlock_item(gear_id: StringName) -> bool:
+	var inv: GearInventory = _ensure_inventory()
+	if not inv.unlock_item(gear_id):
+		return false
+	refresh_ui()
+	return true
+
+
+func refresh_ui() -> void:
+	var inv: GearInventory = _ensure_inventory()
+	if not is_node_ready():
+		return
+
+	_update_slot_button_labels(inv)
+	_rebuild_candidate_list(inv)
+	_update_stats_and_delta_preview(inv)
+	_update_icon_preview(inv)
+
+
+func _ensure_inventory() -> GearInventory:
+	if inventory == null:
+		inventory = GearInventory.create_with_defaults(true)
+	return inventory
+
+
+func _sync_default_candidate_for_slot(slot: int) -> void:
+	var inv: GearInventory = _ensure_inventory()
+	var equipped: GearItemResource = inv.get_equipped_item(slot)
+	if equipped != null:
+		selected_candidate_id = equipped.id
+		return
+	var owned: Array[GearItemResource] = inv.get_owned_items_for_slot(slot)
+	selected_candidate_id = owned[0].id if not owned.is_empty() else &""
+
+
+func _update_slot_button_labels(inv: GearInventory) -> void:
+	var entries: Array[Array] = [
+		[weapon_slot_button, int(GearItemResource.GearSlot.WEAPON)],
+		[robe_slot_button, int(GearItemResource.GearSlot.ROBE)],
+		[hat_slot_button, int(GearItemResource.GearSlot.HAT)],
+	]
+	for entry: Array in entries:
+		var btn: Button = entry[0] as Button
+		var slot: int = entry[1] as int
+		if not is_instance_valid(btn):
+			continue
+		var prefix: String = "> " if slot == selected_slot else ""
+		var equipped: GearItemResource = inv.get_equipped_item(slot)
+		var eq_name: String = equipped.display_name if equipped != null else "Empty"
+		btn.text = "%s%s: %s" % [prefix, SLOT_LABELS.get(slot, "Slot"), eq_name]
+
+
+func _rebuild_candidate_list(inv: GearInventory) -> void:
+	if is_instance_valid(slot_header_label):
+		slot_header_label.text = "%s (Owned)" % SLOT_LABELS.get(selected_slot, "Gear")
+	_clear_candidate_buttons()
+	if not is_instance_valid(item_list_container):
+		return
+
+	var equipped: GearItemResource = inv.get_equipped_item(selected_slot)
+	var equipped_id: StringName = equipped.id if equipped != null else &""
+	var items: Array[GearItemResource] = inv.get_owned_items_for_slot(selected_slot)
+	for item: GearItemResource in items:
+		var btn := Button.new()
+		btn.name = "ItemBtn_%s" % String(item.id)
+		btn.custom_minimum_size = Vector2(0.0, 48.0)
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var tags: Array[String] = []
+		if item.id == equipped_id:
+			tags.append("Equipped")
+		if item.id == selected_candidate_id:
+			tags.append("Selected")
+		var suffix: String = " [%s]" % ", ".join(tags) if not tags.is_empty() else ""
+		btn.text = "%s%s" % [item.display_name, suffix]
+		var cb: Callable = _on_candidate_button_pressed.bind(item.id)
+		btn.pressed.connect(cb)
+		item_list_container.add_child(btn)
+		_candidate_bindings.append({"button": btn, "callable": cb})
+
+	if is_instance_valid(equip_selected_button):
+		var can_equip: bool = (
+			selected_candidate_id != &""
+			and inv.is_owned(selected_candidate_id)
+			and selected_candidate_id != equipped_id
+		)
+		equip_selected_button.disabled = not can_equip
+	if is_instance_valid(unequip_slot_button):
+		unequip_slot_button.disabled = equipped == null
+
+
+func _clear_candidate_buttons() -> void:
+	for binding: Dictionary in _candidate_bindings:
+		var btn: Button = binding.get("button", null) as Button
+		var cb: Callable = binding.get("callable", Callable()) as Callable
+		if is_instance_valid(btn):
+			if btn.pressed.is_connected(cb):
+				btn.pressed.disconnect(cb)
+			if btn.get_parent() == item_list_container:
+				item_list_container.remove_child(btn)
+			btn.queue_free()
+	_candidate_bindings.clear()
+
+
+func _update_stats_and_delta_preview(inv: GearInventory) -> void:
+	var stats: MageStats = inv.get_current_stats()
+	if is_instance_valid(health_stat_label):
+		health_stat_label.text = "Health: %d" % stats.max_health
+	if is_instance_valid(spell_power_stat_label):
+		spell_power_stat_label.text = "Spell Power: %.1f" % stats.spell_power
+	if is_instance_valid(defence_stat_label):
+		defence_stat_label.text = "Defence: %.1f" % stats.defence
+	if is_instance_valid(cast_speed_stat_label):
+		cast_speed_stat_label.text = "Cast Speed: %.2fx" % stats.cast_speed_multiplier
+	if is_instance_valid(delta_preview_label):
+		if selected_candidate_id == &"":
+			delta_preview_label.text = "Preview Delta: Select an item"
+		else:
+			var deltas: Dictionary[StringName, float] = inv.compute_stat_deltas_for_item(
+				selected_candidate_id
+			)
+			delta_preview_label.text = "Delta: %s" % format_stat_deltas(deltas)
+
+
+func _update_icon_preview(inv: GearInventory) -> void:
+	if not is_instance_valid(gear_icon_rect):
+		return
+	var target_id: StringName = selected_candidate_id
+	if target_id == &"":
+		var equipped: GearItemResource = inv.get_equipped_item(selected_slot)
+		target_id = equipped.id if equipped != null else &""
+	var frame_idx: int = GearInventory.get_icon_frame(target_id)
+	var atlas: AtlasTexture = gear_icon_rect.texture as AtlasTexture
+	if atlas != null:
+		atlas.region = Rect2(
+			float(frame_idx * GearInventory.ICON_SIZE_PX),
+			0.0,
+			float(GearInventory.ICON_SIZE_PX),
+			float(GearInventory.ICON_SIZE_PX),
+		)
+
+
+func _emit_loadout_update(slot: int, item: GearItemResource, stats: MageStats) -> void:
+	var safe_item: GearItemResource = item.clone_deep() if item != null else null
+	var safe_stats: MageStats = stats.clone_deep() if stats != null else MageStats.new()
+	loadout_changed.emit(slot, safe_item, safe_stats)
+
+	var bus: Node = _get_event_bus()
+	if bus == null:
+		return
+	if bus.has_signal(&"gear_equipped"):
+		Signal(bus, &"gear_equipped").emit(slot, safe_item)
+	if bus.has_signal(&"stats_recalculated"):
+		Signal(bus, &"stats_recalculated").emit(safe_stats)
+	if bus.has_signal(&"save_requested"):
+		Signal(bus, &"save_requested").emit()
+
+
+func _control_bindings() -> Array[Array]:
+	var bindings: Array[Array] = []
+	if is_instance_valid(weapon_slot_button):
+		bindings.append([weapon_slot_button.pressed, _weapon_slot_cb])
+	if is_instance_valid(robe_slot_button):
+		bindings.append([robe_slot_button.pressed, _robe_slot_cb])
+	if is_instance_valid(hat_slot_button):
+		bindings.append([hat_slot_button.pressed, _hat_slot_cb])
+	if is_instance_valid(unequip_slot_button):
+		bindings.append([unequip_slot_button.pressed, unequip_active_slot])
+	if is_instance_valid(equip_selected_button):
+		bindings.append([equip_selected_button.pressed, equip_selected_candidate])
+	return bindings
+
+
+func _connect_controls() -> void:
+	for binding: Array in _control_bindings():
+		var sig: Signal = binding[0]
+		var cb: Callable = binding[1]
+		if not sig.is_connected(cb):
+			sig.connect(cb)
+	var bus: Node = _get_event_bus()
+	if bus != null:
+		var save_sig := Signal(bus, &"save_loaded")
+		if bus.has_signal(&"save_loaded") and not save_sig.is_connected(_on_save_loaded):
+			save_sig.connect(_on_save_loaded)
+		var stage_sig := Signal(bus, &"stage_completed")
+		if bus.has_signal(&"stage_completed") and not stage_sig.is_connected(_on_stage_completed):
+			stage_sig.connect(_on_stage_completed)
+
+
+func _disconnect_controls() -> void:
+	for binding: Array in _control_bindings():
+		var sig: Signal = binding[0]
+		var cb: Callable = binding[1]
+		if sig.is_connected(cb):
+			sig.disconnect(cb)
+	_clear_candidate_buttons()
+	var bus: Node = _get_event_bus()
+	if bus != null:
+		var save_sig := Signal(bus, &"save_loaded")
+		if bus.has_signal(&"save_loaded") and save_sig.is_connected(_on_save_loaded):
+			save_sig.disconnect(_on_save_loaded)
+		var stage_sig := Signal(bus, &"stage_completed")
+		if bus.has_signal(&"stage_completed") and stage_sig.is_connected(_on_stage_completed):
+			stage_sig.disconnect(_on_stage_completed)
+
+
+func _get_event_bus() -> Node:
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	if tree == null or tree.root == null:
+		return null
+	return tree.root.get_node_or_null("GameEvents")
+
+
+func _button_for_slot(slot: int) -> Button:
+	match slot:
+		int(GearItemResource.GearSlot.WEAPON):
+			return weapon_slot_button
+		int(GearItemResource.GearSlot.ROBE):
+			return robe_slot_button
+		int(GearItemResource.GearSlot.HAT):
+			return hat_slot_button
+	return null
+
+
+func _pop_button(btn: Control) -> void:
+	if not is_instance_valid(btn) or not btn.is_inside_tree():
+		return
+	var btn_id: int = btn.get_instance_id()
+	var prev_tw: Tween = _button_tweens.get(btn_id, null)
+	if prev_tw != null and prev_tw.is_valid():
+		prev_tw.kill()
+	btn.offset_transform_enabled = true
+	btn.offset_transform_pivot_ratio = Vector2(0.5, 0.5)
+	btn.offset_transform_scale = Vector2(1.08, 0.92)
+	var tw: Tween = btn.create_tween()
+	tw.set_ignore_time_scale(true)
+	(
+		tw
+		. tween_property(btn, "offset_transform_scale", Vector2.ONE, 0.12)
+		. set_trans(Tween.TRANS_BACK)
+		. set_ease(Tween.EASE_OUT)
+	)
+	tw.finished.connect(func() -> void: _button_tweens.erase(btn_id), CONNECT_ONE_SHOT)
+	_button_tweens[btn_id] = tw
+
+
+func _cleanup_button_tweens() -> void:
+	for btn_id: int in _button_tweens:
+		var tw: Tween = _button_tweens[btn_id]
+		if tw != null and tw.is_valid():
+			tw.kill()
+		var obj: Object = instance_from_id(btn_id)
+		if obj is Control and is_instance_valid(obj):
+			(obj as Control).offset_transform_scale = Vector2.ONE
+	_button_tweens.clear()
+
+
+func _on_candidate_button_pressed(gear_id: StringName) -> void:
+	select_candidate(gear_id)
+
+
+func _on_save_loaded(profile: Dictionary) -> void:
+	var inv: GearInventory = _ensure_inventory()
+	inv.apply_save_dictionary(profile)
+	_sync_default_candidate_for_slot(selected_slot)
+	refresh_ui()
+	var bus: Node = _get_event_bus()
+	if bus != null and bus.has_signal(&"stats_recalculated"):
+		Signal(bus, &"stats_recalculated").emit(inv.get_current_stats())
+
+
+func _on_stage_completed(stage_id: int, rewards: Dictionary) -> void:
+	if stage_id < 1:
+		return
+	var raw_gear_ids: Variant = rewards.get("gear_ids", [])
+	if not (raw_gear_ids is Array):
+		return
+	var inv: GearInventory = _ensure_inventory()
+	var unlocked_any: bool = false
+	for entry: Variant in raw_gear_ids as Array:
+		if not (entry is String or entry is StringName):
+			continue
+		var text: String = String(entry).strip_edges()
+		if not text.is_empty() and inv.unlock_item(StringName(text)):
+			unlocked_any = true
+	if unlocked_any:
+		refresh_ui()

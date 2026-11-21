@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="GearItemResource" format=3]
+
+[ext_resource type="Script" path="res://shared/models/gear_item_resource.gd" id="1_gear"]
+
+[resource]
+script = ExtResource("1_gear")
+id = &"hat_archmage"
+display_name = "Archmage Diadem"
+slot = 2
+bonus_health = 35
+bonus_spell_power = 14.0
+bonus_defence = 6.0
+cast_speed_multiplier = 1.25
