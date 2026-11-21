@@ -40,7 +40,8 @@ Code is organised by cohesive vertical feature slices under `res://features/<sli
 ```text
 res://
 ├── project.godot                  # Godot 4.7 Mobile config, landscape viewport, strict GDScript warnings
-├── requirements-dev.txt           # Pinned gdtoolkit==4.5.0 for lint & format
+├── pyproject.toml                 # PEP 621 manifest for uv dev tooling (gdtoolkit==4.5.0)
+├── uv.lock                        # Deterministic uv lockfile for CI & local dev
 ├── main.tscn                      # Entry scene / stage & hub router
 ├── main.gd                        # Root bootstrapper
 ├── assets/                        # Blender MCP generated sprite sheets, audio, and UI textures
@@ -120,10 +121,10 @@ All core RPG maths (`MageStats`, `GearItemResource`, `SpellResource`, `SpellFusi
 - **Continuous Integration (`.github/workflows/ci.yml` — Active via `sdlc-ci`):**
   - Runs on `push` and `pull_request` to `main` using `ubuntu-26.04`.
   - Executes:
-    1. Python `3.15` setup + `gdtoolkit==4.5.0` (`gdlint` and `gdformat --check`).
+    1. `uv` + Python `3.15` setup (`uv sync --locked --dev` for `gdtoolkit==4.5.0`, `gdlint`, and `gdformat --check`).
     2. Godot `4.7.2` headless setup (`chickensoft-games/setup-godot@v2`).
     3. Fresh checkout import (`godot --headless --path . --import`) to build `.godot/` class cache.
-    4. Project structural integrity check (`python .agents/skills/godot/godot-nodes-scenes/scripts/check_godot_project.py . --json`).
+    4. Project structural integrity check (`uv run python .agents/skills/godot/godot-nodes-scenes/scripts/check_godot_project.py . --json`).
     5. Headless unit & smoke test suite (`godot --headless --path . --script res://tests/test_runner.gd`) verifying explicit exit code `0`/`1` and clean log output.
     6. Headless boot smoke check (`godot --headless --path . --quit-after 60`).
 - **Continuous Delivery (`.github/workflows/cd.yml` — Deferred):**

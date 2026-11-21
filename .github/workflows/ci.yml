@@ -22,23 +22,24 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Set up Python 3.15
-        uses: actions/setup-python@v7
+      - name: Set up uv and Python 3.15
+        uses: astral-sh/setup-uv@v10
         with:
+          enable-cache: true
           python-version: "3.15"
-          cache: pip
-          cache-dependency-path: requirements-dev.txt
 
-      - name: Install gdtoolkit
-        run: python -m pip install --no-cache-dir -r requirements-dev.txt
+      - name: Install Python 3.15 and dev dependencies
+        run: |
+          uv python install 3.15
+          uv sync --locked --dev
 
       - name: Lint and format check GDScript
         run: |
           shopt -s globstar nullglob
           files=(main.gd features/**/*.gd shared/**/*.gd tests/**/*.gd)
           if [ ${#files[@]} -gt 0 ]; then
-            gdlint "${files[@]}"
-            gdformat --check "${files[@]}"
+            uv run gdlint "${files[@]}"
+            uv run gdformat --check "${files[@]}"
           fi
 
       - name: Set up Godot 4.7.2
@@ -51,7 +52,7 @@ jobs:
         run: godot --headless --path . --import
 
       - name: Verify project scene and resource integrity
-        run: python .agents/skills/godot/godot-nodes-scenes/scripts/check_godot_project.py . --json
+        run: uv run python .agents/skills/godot/godot-nodes-scenes/scripts/check_godot_project.py . --json
 
       - name: Run headless SceneTree tests
         timeout-minutes: 5

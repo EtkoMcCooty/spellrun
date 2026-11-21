@@ -21,13 +21,13 @@
 - Keep changes atomic, clean, and tested.
 
 ## 3. Package Management & Tooling
-- **Engine & Tooling Manager:** Godot `4.7.2.stable` (`project.godot`), Python `pip` / `requirements-dev.txt` (`gdtoolkit==4.5.0`).
-- Always pin verified tool versions in `requirements-dev.txt` / `project.godot` and keep `.godot/` excluded from version control (`.godot/export_credentials.cfg` secrets must never be committed).
+- **Engine & Tooling Manager:** Godot `4.7.2.stable` (`project.godot`), Python `uv` (`pyproject.toml` + `uv.lock`, pinning `gdtoolkit==4.5.0`).
+- Always install/manage Python dev tooling via `uv` (`uv sync --locked --dev`) and keep `.godot/` and `.venv/` excluded from version control (`.godot/export_credentials.cfg` secrets must never be committed).
 - Refresh [docs/RESEARCH.md](docs/RESEARCH.md) and the `Last Dependency & Toolchain Audit` date above via `sdlc-research` whenever the 14-day TTL expires.
 
 ## 4. Verification & Testing Commands
-- **Lint & Format:** `gdlint features/ shared/ tests/ && gdformat --check features/ shared/ tests/`
-- **Import & Project Integrity Check:** `godot --headless --path . --import && python .agents/skills/godot/godot-nodes-scenes/scripts/check_godot_project.py . --json`
+- **Lint & Format:** `uv run gdlint main.gd features/ shared/ tests/ && uv run gdformat --check main.gd features/ shared/ tests/`
+- **Import & Project Integrity Check:** `godot --headless --path . --import && uv run python .agents/skills/godot/godot-nodes-scenes/scripts/check_godot_project.py . --json`
 - **Run Tests:** `godot --headless --path . --script res://tests/test_runner.gd`
 - **Build Artefact (Smoke Pack / APK):** `godot --headless --path . --quit-after 60` (and `godot --headless --path . --export-release "Android" build/android/spellrun.apk` once Android export preset and templates are configured)
 

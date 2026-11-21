@@ -61,7 +61,7 @@
 
 ### 3.3 Module Layout & Packaging Standards
 - **Vertical Slice Alignment:** Organise gameplay domains under `res://features/<slice>/` (e.g., `features/player/`, `features/combat_spells/`, `features/spell_fusion/`, `features/gear_inventory/`, `features/stages/`, `features/bosses/`, `features/touch_hud/`, `features/save_system/`), with `res://shared/` for pure data `Resource` contracts and event buses, and `res://tests/` for headless unit, resource, and layout suites.
-- **Manifest Standard:** `project.godot` (`config/features=PackedStringArray("4.7", "Mobile")`), `export_presets.cfg` (non-secret Android export metadata; credentials excluded in `.godot/export_credentials.cfg`), and `requirements-dev.txt` or `pyproject.toml` if pinning `gdtoolkit` locally.
+- **Manifest Standard:** `project.godot` (`config/features=PackedStringArray("4.7", "Mobile")`), `export_presets.cfg` (non-secret Android export metadata; credentials excluded in `.godot/export_credentials.cfg`), and PEP 621 `pyproject.toml` + `uv.lock` (`uv` package manager) pinning `gdtoolkit==4.5.0`.
 
 ### 3.4 Prohibited Legacy Language Habits
 - ❌ `export var x` / `onready var n` / `tool` -> ✅ `@export var x` / `@onready var n` / `@tool`
