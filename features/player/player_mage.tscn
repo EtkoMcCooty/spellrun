@@ -1,0 +1,28 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://features/player/player_mage.gd" id="1_player_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/mage_spritesheet.png" id="2_mage_tex"]
+[ext_resource type="Script" path="res://shared/juice/shake_camera_2d.gd" id="3_shake_cam"]
+
+[sub_resource type="CapsuleShape2D" id="CapsuleShape2D_player"]
+radius = 14.0
+height = 48.0
+
+[node name="PlayerMage" type="CharacterBody2D"]
+script = ExtResource("1_player_script")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("CapsuleShape2D_player")
+
+[node name="VisualPivot" type="Node2D" parent="."]
+position = Vector2(0, 24)
+
+[node name="Sprite2D" type="Sprite2D" parent="VisualPivot"]
+position = Vector2(0, -24)
+texture = ExtResource("2_mage_tex")
+hframes = 4
+vframes = 1
+
+[node name="ShakeCamera2D" type="Camera2D" parent="."]
+position_smoothing_enabled = true
+script = ExtResource("3_shake_cam")
