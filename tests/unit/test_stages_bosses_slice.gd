@@ -294,6 +294,18 @@ func test_stage_wave_progression_victory_rewards_and_retry() -> bool:
 	)
 	assert_true(bool(stage.call(&"is_outcome_visible")), "Victory must show outcome overlay")
 
+	# Verify stale actors/projectiles are cleared on retry_stage()
+	var actors_layer: Node = stage.get_node_or_null("ActorsLayer")
+	if actors_layer != null:
+		var stray := Node2D.new()
+		actors_layer.add_child(stray)
+		stage.call(&"retry_stage")
+		await tree.process_frame
+		assert_false(
+			is_instance_valid(stray),
+			"retry_stage must clear stray projectiles/children in ActorsLayer",
+		)
+
 	if bus != null:
 		if Signal(bus, &"stage_completed").is_connected(on_stage_done):
 			Signal(bus, &"stage_completed").disconnect(on_stage_done)
@@ -303,5 +315,86 @@ func test_stage_wave_progression_victory_rewards_and_retry() -> bool:
 			Signal(bus, &"player_defeated").disconnect(on_player_dead)
 
 	stage.queue_free()
+	await tree.process_frame
+	return true
+
+
+func test_boss_projectile_dodge_and_stage2_currency_accumulation() -> bool:
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	var bus: Node = tree.root.get_node_or_null("GameEvents")
+	var proj_packed: PackedScene = (
+		load("res://features/bosses/boss_attack_projectile.tscn") as PackedScene
+	)
+	var player_packed: PackedScene = load(PLAYER_SCENE_PATH) as PackedScene
+	assert_not_null(proj_packed, "BossAttackProjectile scene must load")
+	assert_not_null(player_packed, "PlayerMage scene must load")
+	if proj_packed == null or player_packed == null:
+		return true
+
+	var player: PlayerMage = player_packed.instantiate() as PlayerMage
+	tree.root.add_child(player)
+	await tree.process_frame
+	player.reset_for_stage(Vector2(100.0, 100.0))
+
+	var proj: Area2D = proj_packed.instantiate() as Area2D
+	tree.root.add_child(proj)
+	proj.global_position = Vector2(104.0, 100.0)
+	proj.call(&"configure", Vector2.LEFT, 200.0, 20.0, &"arcane")
+
+	# Dodging lets projectile pass harmlessly without expiring or dealing damage
+	player.request_dodge()
+	await tree.physics_frame
+	await tree.physics_frame
+	assert_eq(player.current_health, 100, "Dodging player must take 0 projectile damage")
+	assert_true(is_instance_valid(proj), "Projectile must pass through dodging player")
+
+	# Clear dodge and verify projectile hits when overlapping
+	player.reset_for_stage(Vector2(100.0, 100.0))
+	if is_instance_valid(proj):
+		proj.global_position = Vector2(104.0, 100.0)
+	await tree.physics_frame
+	await tree.physics_frame
+	assert_eq(player.current_health, 80, "Non-dodging player must take 20 projectile damage")
+	if is_instance_valid(proj):
+		proj.queue_free()
+	player.queue_free()
+	await tree.process_frame
+
+	# Verify Stage 2 preserves prior saved currency via GameEvents.save_loaded
+	if bus != null and bus.has_signal(&"save_loaded"):
+		Signal(bus, &"save_loaded").emit({"currency": 45})
+	var stage2_packed: PackedScene = load(STAGE_2_SCENE_PATH) as PackedScene
+	var stage2: Node2D = stage2_packed.instantiate() as Node2D
+	tree.root.add_child(stage2)
+	await tree.process_frame
+
+	var captured_bal: Dictionary = {"new_bal": -1}
+	var on_cur := func(new_bal: int, _delta: int) -> void: captured_bal["new_bal"] = new_bal
+	if bus != null:
+		Signal(bus, &"currency_changed").connect(on_cur)
+
+	var safety: int = 0
+	while stage2.call(&"get_active_boss") == null and safety < 10:
+		safety += 1
+		var enemies: Array = stage2.call(&"get_active_enemies") as Array
+		for enemy: Node in enemies:
+			if is_instance_valid(enemy):
+				enemy.call(&"apply_damage", 9999.0, &"storm", Vector2.ZERO)
+		await tree.process_frame
+
+	var boss2: Node = stage2.call(&"get_active_boss") as Node
+	assert_not_null(boss2, "Stage 2 waves must spawn Stage2Boss")
+	if boss2 != null:
+		boss2.call(&"apply_damage", 9999.0, &"arcane", Vector2.ZERO)
+		await tree.process_frame
+
+	assert_true(
+		int(captured_bal["new_bal"]) > 45,
+		"Stage 2 victory must add rewards onto prior saved currency (45)",
+	)
+	if bus != null and Signal(bus, &"currency_changed").is_connected(on_cur):
+		Signal(bus, &"currency_changed").disconnect(on_cur)
+
+	stage2.queue_free()
 	await tree.process_frame
 	return true

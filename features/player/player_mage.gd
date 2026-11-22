@@ -128,10 +128,18 @@ func is_invulnerable() -> bool:
 func reset_for_stage(spawn_pos: Vector2 = Vector2.ZERO) -> void:
 	position = spawn_pos
 	velocity = Vector2.ZERO
+	facing_direction = 1
 	current_state = State.IDLE
 	_dodge_timer_sec = 0.0
 	_dodge_cooldown_timer_sec = 0.0
 	_invuln_timer_sec = 0.0
+	_was_on_floor = false
+	if _squash_tween != null and _squash_tween.is_valid():
+		_squash_tween.kill()
+	_squash_tween = null
+	var pivot: Node2D = _get_visual_pivot()
+	if pivot != null:
+		pivot.scale = Vector2.ONE
 	var max_hp: int = (
 		maxi(current_stats.max_health, 1) if current_stats != null else MageStats.BASE_MAX_HEALTH
 	)

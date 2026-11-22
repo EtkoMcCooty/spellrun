@@ -12,6 +12,7 @@ const ENEMY_SCENE_PATH: String = "res://features/stages/stage_enemy.tscn"
 var current_wave_index: int = 0
 var earned_currency: int = 0
 var stage_finished: bool = false
+var _known_currency: int = 0
 
 var _active_enemies: Array[StageEnemy] = []
 var _active_boss: BossBase = null
@@ -40,16 +41,22 @@ var _boss_scene: PackedScene = null
 
 func _ready() -> void:
 	_connect_ui_buttons()
+	_connect_event_bus()
 	_bind_player_and_hud()
 	start_stage()
 
 
 func _exit_tree() -> void:
 	_disconnect_ui_buttons()
+	_disconnect_event_bus()
 	if is_instance_valid(player) and player.defeated.is_connected(_on_player_defeated):
 		player.defeated.disconnect(_on_player_defeated)
 	if is_instance_valid(player) and player.health_changed.is_connected(_on_player_health_changed):
 		player.health_changed.disconnect(_on_player_health_changed)
+
+
+func set_currency_balance(balance: int) -> void:
+	_known_currency = maxi(balance, 0)
 
 
 func get_stage_id() -> int:
@@ -84,6 +91,7 @@ func start_stage() -> void:
 	current_wave_index = 0
 	earned_currency = 0
 	stage_finished = false
+	_set_combat_active(true)
 	if is_instance_valid(outcome_overlay):
 		outcome_overlay.visible = false
 	if is_instance_valid(player):
@@ -121,6 +129,10 @@ func _clear_encounters() -> void:
 			_active_boss.boss_defeated.disconnect(_on_boss_defeated)
 		_active_boss.queue_free()
 	_active_boss = null
+	if is_instance_valid(actors_layer):
+		for child: Node in actors_layer.get_children():
+			if is_instance_valid(child) and not child.is_queued_for_deletion():
+				child.queue_free()
 
 
 func _spawn_wave(wave_idx: int) -> void:
@@ -201,7 +213,7 @@ func _on_boss_defeated(boss_id: StringName, boss_rewards: Dictionary) -> void:
 		return
 	stage_finished = true
 	_active_boss = null
-	var total_currency: int = earned_currency + int(boss_rewards.get("currency", 0))
+	var total_currency: int = earned_currency + maxi(int(boss_rewards.get("currency", 0)), 0)
 	if config != null:
 		total_currency += maxi(config.completion_currency, 0)
 
@@ -226,6 +238,7 @@ func _on_boss_defeated(boss_id: StringName, boss_rewards: Dictionary) -> void:
 		"gear_ids": combined_gear,
 	}
 	_emit_victory_events(boss_id, total_currency, reward_payload)
+	_set_combat_active(false)
 	_show_outcome(
 		"Stage %d Cleared!" % get_stage_id(),
 		"Earned %d currency and %d gear drop(s)." % [total_currency, combined_gear.size()],
@@ -236,6 +249,7 @@ func _on_player_defeated() -> void:
 	if stage_finished:
 		return
 	stage_finished = true
+	_set_combat_active(false)
 	var bus: Node = _get_event_bus()
 	if bus != null and bus.has_signal(&"player_defeated"):
 		Signal(bus, &"player_defeated").emit(get_stage_id())
@@ -257,8 +271,8 @@ func _emit_victory_events(
 	var bus: Node = _get_event_bus()
 	if bus == null:
 		return
-	var current_bal: int = _read_saved_currency()
-	var next_bal: int = current_bal + maxi(total_currency, 0)
+	var next_bal: int = _known_currency + maxi(total_currency, 0)
+	_known_currency = next_bal
 	if bus.has_signal(&"boss_defeated"):
 		Signal(bus, &"boss_defeated").emit(boss_id, get_stage_id())
 	if bus.has_signal(&"currency_changed"):
@@ -269,18 +283,54 @@ func _emit_victory_events(
 		Signal(bus, &"save_requested").emit()
 
 
-func _read_saved_currency() -> int:
-	var tree: SceneTree = get_tree()
-	if tree == null or tree.root == null:
-		return 0
-	var main_node: Node = tree.root.get_node_or_null("Main")
-	if main_node != null:
-		var save_mgr: Variant = main_node.get(&"save_manager")
-		if save_mgr is SaveManager:
-			var prof: SaveProfile = (save_mgr as SaveManager).get_profile()
-			if prof != null:
-				return maxi(prof.currency, 0)
-	return 0
+func _set_combat_active(active: bool) -> void:
+	if is_instance_valid(player):
+		player.set_physics_process(active)
+	if is_instance_valid(spell_caster):
+		spell_caster.set_physics_process(active)
+	if is_instance_valid(actors_layer):
+		actors_layer.process_mode = (
+			Node.PROCESS_MODE_INHERIT if active else Node.PROCESS_MODE_DISABLED
+		)
+
+
+func _connect_event_bus() -> void:
+	var bus: Node = _get_event_bus()
+	if bus == null:
+		return
+	var cached: Variant = bus.get(&"latest_currency")
+	if cached is int:
+		_known_currency = maxi(cached as int, 0)
+	if bus.has_signal(&"save_loaded"):
+		var save_sig := Signal(bus, &"save_loaded")
+		if not save_sig.is_connected(_on_save_loaded):
+			save_sig.connect(_on_save_loaded)
+	if bus.has_signal(&"currency_changed"):
+		var cur_sig := Signal(bus, &"currency_changed")
+		if not cur_sig.is_connected(_on_currency_changed):
+			cur_sig.connect(_on_currency_changed)
+
+
+func _disconnect_event_bus() -> void:
+	var bus: Node = _get_event_bus()
+	if bus == null:
+		return
+	if bus.has_signal(&"save_loaded"):
+		var save_sig := Signal(bus, &"save_loaded")
+		if save_sig.is_connected(_on_save_loaded):
+			save_sig.disconnect(_on_save_loaded)
+	if bus.has_signal(&"currency_changed"):
+		var cur_sig := Signal(bus, &"currency_changed")
+		if cur_sig.is_connected(_on_currency_changed):
+			cur_sig.disconnect(_on_currency_changed)
+
+
+func _on_save_loaded(profile: Dictionary) -> void:
+	_known_currency = maxi(int(profile.get("currency", 0)), 0)
+
+
+func _on_currency_changed(new_balance: int, _delta: int) -> void:
+	_known_currency = maxi(new_balance, 0)
 
 
 func _show_outcome(title_text: String, detail_text: String) -> void:

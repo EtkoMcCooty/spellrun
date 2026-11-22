@@ -50,8 +50,15 @@ func _initialize() -> void:
 		quit(1)
 		return
 
-	_paint_stage_scene(STAGE_1_PATH, tile_set, Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0))
-	_paint_stage_scene(STAGE_2_PATH, tile_set, Vector2i(3, 0), Vector2i(1, 0), Vector2i(3, 0))
+	var persisted_tileset: TileSet = load(TILESET_PATH) as TileSet
+	if persisted_tileset == null:
+		persisted_tileset = tile_set
+	_paint_stage_scene(
+		STAGE_1_PATH, persisted_tileset, Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0)
+	)
+	_paint_stage_scene(
+		STAGE_2_PATH, persisted_tileset, Vector2i(3, 0), Vector2i(1, 0), Vector2i(3, 0)
+	)
 	print("Generated stage_tileset.tres and painted stage_1.tscn & stage_2.tscn")
 	quit(0)
 
@@ -81,14 +88,14 @@ func _paint_stage_scene(
 		for y: int in range(0, 8):
 			layer.set_cell(Vector2i(-2, y), 0, ground_fill)
 			layer.set_cell(Vector2i(24, y), 0, ground_fill)
-		# Sidescrolling platforms
+		# Sidescrolling platforms (64px per tier, safely within 117px max jump apex)
 		for px: int in range(4, 8):
-			layer.set_cell(Vector2i(px, 6), 0, platform_tile)
+			layer.set_cell(Vector2i(px, 7), 0, platform_tile)
 		for px2: int in range(11, 15):
-			layer.set_cell(Vector2i(px2, 5), 0, platform_tile)
+			layer.set_cell(Vector2i(px2, 6), 0, platform_tile)
 		for px3: int in range(17, 21):
-			layer.set_cell(Vector2i(px3, 6), 0, platform_tile)
+			layer.set_cell(Vector2i(px3, 7), 0, platform_tile)
 	var updated := PackedScene.new()
 	updated.pack(root)
 	ResourceSaver.save(updated, scene_path)
-	root.queue_free()
+	root.free()

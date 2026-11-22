@@ -16,6 +16,8 @@ enum BossState {
 	DEFEATED,
 }
 
+const BOSS_PROJECTILE_SCENE_PATH: String = "res://features/bosses/boss_attack_projectile.tscn"
+
 @export_range(1, 99999, 1, "or_greater") var max_health: int = 180
 @export_range(0.0, 1000.0, 5.0, "or_greater") var move_speed: float = 110.0
 @export_range(0.1, 10.0, 0.05, "or_greater") var attack_cooldown_sec: float = 1.6
@@ -34,6 +36,7 @@ var _state_timer_sec: float = 0.0
 var _cooldown_timer_sec: float = 0.4
 var _pending_attack_name: StringName = &"strike"
 var _squash_tween: Tween = null
+var _projectile_scene: PackedScene = null
 
 @abstract func get_boss_id() -> StringName
 @abstract func get_reward_bundle() -> Dictionary
@@ -130,8 +133,9 @@ func step_boss(delta: float, target: Node2D) -> void:
 			if _state_timer_sec <= 0.0:
 				current_state = BossState.ATTACK
 				_perform_telegraphed_attack(target)
-				current_state = BossState.RECOVER
-				_state_timer_sec = maxf(recover_duration_sec, 0.1)
+				if current_state != BossState.DEFEATED:
+					current_state = BossState.RECOVER
+					_state_timer_sec = maxf(recover_duration_sec, 0.1)
 		BossState.RECOVER:
 			velocity.x = move_toward(velocity.x, 0.0, 900.0 * delta)
 			_state_timer_sec -= delta
@@ -179,3 +183,28 @@ func _update_visual_facing() -> void:
 	var spr: Sprite2D = get_node_or_null("VisualPivot/Sprite2D") as Sprite2D
 	if spr != null:
 		spr.flip_h = facing_direction > 0
+
+
+func _spawn_boss_projectile(
+	direction_vec: Vector2,
+	speed: float,
+	dmg: float,
+	element: StringName,
+	muzzle_offset: Vector2 = Vector2(28.0, -10.0),
+) -> void:
+	if _projectile_scene == null and ResourceLoader.exists(BOSS_PROJECTILE_SCENE_PATH):
+		_projectile_scene = load(BOSS_PROJECTILE_SCENE_PATH) as PackedScene
+	if _projectile_scene == null:
+		return
+	var host: Node = projectile_parent if is_instance_valid(projectile_parent) else get_parent()
+	if host == null or not is_inside_tree():
+		return
+	var proj: BossAttackProjectile = _projectile_scene.instantiate() as BossAttackProjectile
+	if proj == null:
+		return
+	var spawn_pos: Vector2 = (
+		global_position + Vector2(float(facing_direction) * muzzle_offset.x, muzzle_offset.y)
+	)
+	host.add_child(proj)
+	proj.global_position = spawn_pos
+	proj.configure(direction_vec, speed, dmg, element)

@@ -46,19 +46,34 @@ func step_projectile(delta: float) -> void:
 	if _expired or not is_finite(delta) or delta <= 0.0:
 		return
 	position += velocity_vec * delta
+	_scan_overlaps()
 	_elapsed_sec += delta
 	if _elapsed_sec >= lifetime_sec:
 		_expire()
 
 
-func _on_body_entered(body: Node2D) -> void:
+func _scan_overlaps() -> void:
+	if _expired or not is_inside_tree():
+		return
+	for body: Node2D in get_overlapping_bodies():
+		if _expired:
+			return
+		_try_hit_body(body)
+
+
+func _try_hit_body(body: Node2D) -> void:
 	if _expired or not is_instance_valid(body):
 		return
 	if not (body is PlayerMage):
 		return
 	var player := body as PlayerMage
-	player.apply_damage(damage, element, global_position)
-	_expire()
+	var dealt: int = player.apply_damage(damage, element, global_position)
+	if dealt > 0:
+		_expire()
+
+
+func _on_body_entered(body: Node2D) -> void:
+	_try_hit_body(body)
 
 
 func _expire() -> void:

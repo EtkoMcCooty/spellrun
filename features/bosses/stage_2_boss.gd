@@ -4,10 +4,8 @@ extends BossBase
 ## Stage 2 Boss (Archon Sovereign) with escalated multi-phase storm/arcane barrage.
 
 const BOSS_ID: StringName = &"archon_sovereign"
-const PROJECTILE_SCENE_PATH: String = "res://features/bosses/boss_attack_projectile.tscn"
 
 var _attack_index: int = 0
-var _projectile_scene: PackedScene = null
 
 
 func _ready() -> void:
@@ -57,34 +55,14 @@ func _perform_telegraphed_attack(target: Node2D) -> void:
 		if _pending_attack_name == &"void_surge":
 			velocity.x = float(facing_direction) * 480.0
 			if is_instance_valid(target) and target is PlayerMage:
-				if global_position.distance_to(target.global_position) <= 150.0:
+				if global_position.distance_to(target.global_position) <= 175.0:
 					(target as PlayerMage).apply_damage(24.0, &"arcane", global_position)
-		_spawn_boss_projectile(base_dir.rotated(-0.18), 410.0, 20.0, &"storm")
-		_spawn_boss_projectile(base_dir, 430.0, 22.0, &"arcane")
-		_spawn_boss_projectile(base_dir.rotated(0.18), 410.0, 20.0, &"storm")
+		var muzzle := Vector2(32.0, -14.0)
+		_spawn_boss_projectile(base_dir.rotated(-0.18), 410.0, 20.0, &"storm", muzzle)
+		_spawn_boss_projectile(base_dir, 430.0, 22.0, &"arcane", muzzle)
+		_spawn_boss_projectile(base_dir.rotated(0.18), 410.0, 20.0, &"storm", muzzle)
 		_emit_feedback(JuiceHelpers.TIER_LARGE)
 		return
 
-	_spawn_boss_projectile(base_dir, 370.0, 18.0, &"arcane")
+	_spawn_boss_projectile(base_dir, 370.0, 18.0, &"arcane", Vector2(32.0, -14.0))
 	_emit_feedback(JuiceHelpers.TIER_MEDIUM)
-
-
-func _spawn_boss_projectile(
-	direction_vec: Vector2,
-	speed: float,
-	dmg: float,
-	element: StringName,
-) -> void:
-	if _projectile_scene == null and ResourceLoader.exists(PROJECTILE_SCENE_PATH):
-		_projectile_scene = load(PROJECTILE_SCENE_PATH) as PackedScene
-	if _projectile_scene == null:
-		return
-	var host: Node = projectile_parent if is_instance_valid(projectile_parent) else get_parent()
-	if host == null or not is_inside_tree():
-		return
-	var proj: BossAttackProjectile = _projectile_scene.instantiate() as BossAttackProjectile
-	if proj == null:
-		return
-	proj.global_position = global_position + Vector2(float(facing_direction) * 32.0, -14.0)
-	host.add_child(proj)
-	proj.configure(direction_vec, speed, dmg, element)
