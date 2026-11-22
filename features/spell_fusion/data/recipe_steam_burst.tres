@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="FusionRecipe" format=3]
+
+[ext_resource type="Script" path="res://features/spell_fusion/fusion_recipe.gd" id="1_recipe"]
+[ext_resource type="Resource" path="res://features/spell_fusion/data/steam_burst.tres" id="2_result"]
+
+[resource]
+script = ExtResource("1_recipe")
+ingredient_a = &"firebolt"
+ingredient_b = &"frost_shard"
+result_spell = ExtResource("2_result")
+currency_cost = 50

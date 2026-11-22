@@ -1,7 +1,7 @@
 # Project Roadmap & Execution Ledger (Vertical Slice Architecture)
 
-> **Overall Progress:** 5 / 8 tasks completed (63%)  
-> **Last Updated:** 2026-11-21  
+> **Overall Progress:** 6 / 8 tasks completed (75%)  
+> **Last Updated:** 2026-11-22  
 
 ---
 
@@ -25,7 +25,7 @@ Establish the shared pure-data RPG contracts, game-feel helpers, offline `user:/
 Deliver the complete playable Prototype RPG loop across gear-driven stats, elemental spell casting, currency-driven spell fusion, and 2 boss-capped stages.
 - [x] [gear-inventory-slice] Gear Slots, Catalogue & Stat Derivation UI: Implement `features/gear_inventory/` (Wand/Staff, Robe, Hat slots, starter/drop `.tres` items, live `MageStats.compute_from_gear()` recalculation, and loadout swap UI with stat deltas) *(PRD Feature 2)*.
 - [x] [spell-casting-slice] Active Spell Casting & Combat Projectiles: Implement `features/combat_spells/` (base elemental spells, cooldowns, projectile/AoE delivery, Blender MCP VFX sprite sheets, and hit-stop/knockback feedback) *(PRD Feature 3)*.
-- [ ] [spell-fusion-slice] Currency-Driven Spell Fusion Workshop: Implement `features/spell_fusion/` (`FusionRecipe` registry, order-independent lookup, atomic currency validation/deduction, fusion preview/unlock UI, and equipping fused spells) *(PRD Feature 3)*.
+- [x] [spell-fusion-slice] Currency-Driven Spell Fusion Workshop: Implement `features/spell_fusion/` (`FusionRecipe` registry, order-independent lookup, atomic currency validation/deduction, fusion preview/unlock UI, and equipping fused spells) *(PRD Feature 3)*.
 - [ ] [stages-bosses-slice] Two Sidescrolling Stages & Escalating Bosses: Build `features/stages/` (`TileMapLayer` Stage 1 & Stage 2 layouts, enemy waves, currency/gear rewards) and `features/bosses/` (`@abstract BossBase` + Stage 1 Boss & escalated multi-phase Stage 2 Boss with retry/victory flows) *(PRD Feature 4)*.
 
 ### Milestone 3: End-to-End Integration, Android APK Build & Prototype Polish
