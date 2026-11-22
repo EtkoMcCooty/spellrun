@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="SpellResource" format=3]
+
+[ext_resource type="Script" path="res://shared/models/spell_resource.gd" id="1_spell"]
+
+[resource]
+script = ExtResource("1_spell")
+id = &"plasma_lance"
+display_name = "Plasma Lance"
+element = &"storm"
+base_damage = 42.0
+cooldown_sec = 1.25
+delivery_type = &"beam"
+is_fused = true

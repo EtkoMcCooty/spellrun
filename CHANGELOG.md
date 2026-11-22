@@ -4,6 +4,8 @@ All notable user-facing changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- Added the Spell Fusion Workshop so you can preview elemental spell combinations (Steam Burst, Plasma Lance, Glacial Nova, and Tempest Orb), spend earned currency to unlock fused spells, and equip them directly into your active spell slots.
+
 - Added four elemental spells you can cast in battle (Firebolt, Frost Shard, Arcane Nova, and Storm Lance), each with its own cooldown, spell effects, and impact feedback. Faster casting now shortens spell cooldowns.
 - Added the gear loadout and buildcraft screen with Wand/Staff, Robe, and Hat slots, collectible starter and drop equipment, custom equipment icons, and live stat comparison previews.
 - Added responsive landscape touch controls (left-hand movement joystick and right-hand jump, dash, and spell buttons with screen safe-area padding) and animated mage running, jumping, and dodging visuals.

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="SpellResource" format=3]
+
+[ext_resource type="Script" path="res://shared/models/spell_resource.gd" id="1_spell"]
+
+[resource]
+script = ExtResource("1_spell")
+id = &"steam_burst"
+display_name = "Steam Burst"
+element = &"arcane"
+base_damage = 34.0
+cooldown_sec = 1.1
+delivery_type = &"aoe"
+is_fused = true
