@@ -2,7 +2,7 @@
 
 > **Project Tier:** Prototype  
 > **Target Ecosystem:** Godot Engine `4.7.2.stable` / GDScript 2.0 (2D, Android-first)  
-> **Last Updated:** 2026-11-21  
+> **Last Updated:** 2026-11-22  
 
 ---
 
@@ -55,8 +55,9 @@ res://
 │   │   ├── mage_stats.gd          # Pure Resource computing total stats from equipped gear
 │   │   ├── gear_item_resource.gd  # Typed GearItemResource (.tres contract)
 │   │   └── spell_resource.gd      # Typed SpellResource (.tres contract)
-│   └── juice/                     # Shared game-feel helpers (hit-stop, camera trauma shake, squash/stretch)
+│   └── juice/                     # Shared game-feel & safe-area helpers (hit-stop, camera trauma shake, squash/stretch, SafeAreaHelpers)
 ├── features/
+│   ├── hub/                       # Sanctuary Hub UI routing Stages, Gear Loadout, and Spell Fusion
 │   ├── player/                    # CharacterBody2D mage controller, jump/dodge, hurtbox, animations
 │   ├── combat_spells/             # Active spell slots, cooldowns, projectile/AoE spawning
 │   ├── spell_fusion/              # Fusion recipe registry, currency spending, fusion UI
