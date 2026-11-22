@@ -18,11 +18,15 @@ var _active_enemies: Array[StageEnemy] = []
 var _active_boss: BossBase = null
 var _enemy_scene: PackedScene = null
 var _boss_scene: PackedScene = null
+var _pending_profile: Dictionary = {}
+var _has_pending_profile: bool = false
+var _bound_viewport: Viewport = null
 
 @onready var player: PlayerMage = get_node_or_null("PlayerMage") as PlayerMage
 @onready var spell_caster: SpellCaster = get_node_or_null("PlayerMage/SpellCaster") as SpellCaster
 @onready var touch_hud: TouchHUD = get_node_or_null("TouchHUD") as TouchHUD
 @onready var actors_layer: Node2D = get_node_or_null("ActorsLayer") as Node2D
+@onready var top_bar: MarginContainer = get_node_or_null("StageHUD/TopBar") as MarginContainer
 @onready var status_hud_label: Label = get_node_or_null("StageHUD/TopBar/StageStatusLabel") as Label
 @onready var outcome_overlay: Control = get_node_or_null("StageHUD/OutcomeOverlay") as Control
 @onready var outcome_title_label: Label = (
@@ -43,16 +47,50 @@ func _ready() -> void:
 	_connect_ui_buttons()
 	_connect_event_bus()
 	_bind_player_and_hud()
+	_sync_top_bar_safe_area()
+	if _has_pending_profile:
+		_has_pending_profile = false
+		_apply_profile_loadout(_pending_profile, false)
 	start_stage()
 
 
 func _exit_tree() -> void:
+	JuiceHelpers.reset_time_scale()
 	_disconnect_ui_buttons()
 	_disconnect_event_bus()
 	if is_instance_valid(player) and player.defeated.is_connected(_on_player_defeated):
 		player.defeated.disconnect(_on_player_defeated)
 	if is_instance_valid(player) and player.health_changed.is_connected(_on_player_health_changed):
 		player.health_changed.disconnect(_on_player_health_changed)
+
+
+func hydrate_from_profile(profile_dict: Dictionary) -> void:
+	var normalised: SaveProfile = SaveProfile.from_dictionary(profile_dict)
+	var clean_dict: Dictionary = normalised.to_dictionary()
+	if not is_node_ready():
+		_pending_profile = clean_dict
+		_has_pending_profile = true
+		return
+	_apply_profile_loadout(clean_dict, not stage_finished)
+
+
+func _apply_profile_loadout(clean_dict: Dictionary, reset_player_pose: bool) -> void:
+	set_currency_balance(int(clean_dict.get("currency", 0)))
+	var inv: GearInventory = GearInventory.create_with_defaults(false)
+	inv.apply_save_dictionary(clean_dict)
+	var stats: MageStats = inv.get_current_stats()
+	if is_instance_valid(player):
+		player.current_stats = stats.clone_deep()
+		if reset_player_pose:
+			player.reset_for_stage(player_spawn_pos)
+		else:
+			player.current_health = clampi(player.current_health, 0, stats.max_health)
+	if is_instance_valid(spell_caster):
+		spell_caster.current_stats = stats.clone_deep()
+		spell_caster.apply_save_dictionary(clean_dict)
+	if is_instance_valid(touch_hud) and is_instance_valid(spell_caster):
+		touch_hud.bind_spell_caster(spell_caster)
+	_update_hud_label()
 
 
 func set_currency_balance(balance: int) -> void:
@@ -96,6 +134,10 @@ func start_stage() -> void:
 		outcome_overlay.visible = false
 	if is_instance_valid(player):
 		player.reset_for_stage(player_spawn_pos)
+	if is_instance_valid(spell_caster):
+		spell_caster.clear_cooldowns()
+	if is_instance_valid(touch_hud):
+		touch_hud.refresh_spell_buttons()
 	_spawn_wave(0)
 	_update_hud_label()
 
@@ -115,6 +157,8 @@ func _bind_player_and_hud() -> void:
 	if is_instance_valid(spell_caster):
 		var container: Node = actors_layer if is_instance_valid(actors_layer) else self
 		spell_caster.projectile_parent = container
+		if is_instance_valid(touch_hud):
+			touch_hud.bind_spell_caster(spell_caster)
 
 
 func _clear_encounters() -> void:
@@ -271,12 +315,14 @@ func _emit_victory_events(
 	var bus: Node = _get_event_bus()
 	if bus == null:
 		return
-	var next_bal: int = _known_currency + maxi(total_currency, 0)
+	var safe_earned: int = clampi(total_currency, 0, SaveProfile.MAX_SAFE_JSON_INT)
+	var headroom: int = maxi(SaveProfile.MAX_SAFE_JSON_INT - _known_currency, 0)
+	var next_bal: int = _known_currency + mini(safe_earned, headroom)
 	_known_currency = next_bal
 	if bus.has_signal(&"boss_defeated"):
 		Signal(bus, &"boss_defeated").emit(boss_id, get_stage_id())
 	if bus.has_signal(&"currency_changed"):
-		Signal(bus, &"currency_changed").emit(next_bal, maxi(total_currency, 0))
+		Signal(bus, &"currency_changed").emit(next_bal, safe_earned)
 	if bus.has_signal(&"stage_completed"):
 		Signal(bus, &"stage_completed").emit(get_stage_id(), reward_payload)
 	if bus.has_signal(&"save_requested"):
@@ -290,6 +336,13 @@ func _set_combat_active(active: bool) -> void:
 		spell_caster.set_physics_process(active)
 	if is_instance_valid(actors_layer):
 		actors_layer.process_mode = (
+			Node.PROCESS_MODE_INHERIT if active else Node.PROCESS_MODE_DISABLED
+		)
+	if is_instance_valid(touch_hud):
+		if not active:
+			touch_hud.set_virtual_axis(0.0)
+		touch_hud.visible = active
+		touch_hud.process_mode = (
 			Node.PROCESS_MODE_INHERIT if active else Node.PROCESS_MODE_DISABLED
 		)
 
@@ -309,9 +362,22 @@ func _connect_event_bus() -> void:
 		var cur_sig := Signal(bus, &"currency_changed")
 		if not cur_sig.is_connected(_on_currency_changed):
 			cur_sig.connect(_on_currency_changed)
+	if bus.has_signal(&"feedback_requested"):
+		var fb_sig := Signal(bus, &"feedback_requested")
+		if not fb_sig.is_connected(_on_feedback_requested):
+			fb_sig.connect(_on_feedback_requested)
+	var vp: Viewport = get_viewport()
+	if vp != null:
+		_bound_viewport = vp
+		if not vp.size_changed.is_connected(_sync_top_bar_safe_area):
+			vp.size_changed.connect(_sync_top_bar_safe_area)
 
 
 func _disconnect_event_bus() -> void:
+	var vp: Viewport = _bound_viewport if is_instance_valid(_bound_viewport) else get_viewport()
+	if vp != null and vp.size_changed.is_connected(_sync_top_bar_safe_area):
+		vp.size_changed.disconnect(_sync_top_bar_safe_area)
+	_bound_viewport = null
 	var bus: Node = _get_event_bus()
 	if bus == null:
 		return
@@ -323,10 +389,28 @@ func _disconnect_event_bus() -> void:
 		var cur_sig := Signal(bus, &"currency_changed")
 		if cur_sig.is_connected(_on_currency_changed):
 			cur_sig.disconnect(_on_currency_changed)
+	if bus.has_signal(&"feedback_requested"):
+		var fb_sig := Signal(bus, &"feedback_requested")
+		if fb_sig.is_connected(_on_feedback_requested):
+			fb_sig.disconnect(_on_feedback_requested)
+
+
+func _on_feedback_requested(tier: StringName, _world_pos: Vector2) -> void:
+	if not is_instance_valid(player) or not is_instance_valid(player.shake_camera):
+		return
+	var profile: Dictionary = JuiceHelpers.get_tier_profile(tier)
+	var trauma: float = float(profile.get("trauma", 0.0))
+	if trauma > 0.0:
+		player.shake_camera.add_trauma(trauma)
+
+
+func _sync_top_bar_safe_area() -> void:
+	SafeAreaHelpers.sync_from_display(top_bar, self, 24, false)
 
 
 func _on_save_loaded(profile: Dictionary) -> void:
-	_known_currency = maxi(int(profile.get("currency", 0)), 0)
+	var normalised: SaveProfile = SaveProfile.from_dictionary(profile)
+	_apply_profile_loadout(normalised.to_dictionary(), false)
 
 
 func _on_currency_changed(new_balance: int, _delta: int) -> void:

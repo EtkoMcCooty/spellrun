@@ -10,6 +10,7 @@ signal dodge_requested
 const MIN_EDGE_MARGIN: int = 16
 
 var _bound_player: Node = null
+var _bound_caster: Node = null
 var _bound_viewport: Viewport = null
 var _button_tweens: Dictionary[int, Tween] = {}
 var _spell1_cb: Callable = _on_spell_pressed.bind(0)
@@ -32,13 +33,74 @@ func _enter_tree() -> void:
 func _ready() -> void:
 	_connect_controls()
 	_sync_display_safe_area()
+	set_process(false)
+	refresh_spell_buttons()
+
+
+func _process(_delta: float) -> void:
+	if not is_instance_valid(_bound_caster):
+		set_process(false)
+		return
+	var active_cd: bool = refresh_spell_buttons()
+	if not active_cd:
+		set_process(false)
 
 
 func _exit_tree() -> void:
 	virtual_axis_changed.emit(0.0)
 	_unbind_player()
+	_bound_caster = null
 	_disconnect_controls()
 	_cleanup_button_tweens()
+
+
+func bind_spell_caster(caster: Node) -> void:
+	_bound_caster = caster
+	var active_cd: bool = refresh_spell_buttons()
+	set_process(active_cd)
+
+
+func refresh_spell_buttons() -> bool:
+	var has_caster: bool = is_instance_valid(_bound_caster)
+	var active_0: bool = _update_spell_button(spell1_button, has_caster, 0, "Spell 1")
+	var active_1: bool = _update_spell_button(spell2_button, has_caster, 1, "Spell 2")
+	return active_0 or active_1
+
+
+func _update_spell_button(
+	btn: Button, has_caster: bool, slot_index: int, fallback_label: String
+) -> bool:
+	if not is_instance_valid(btn):
+		return false
+	if not has_caster:
+		if btn.text != fallback_label:
+			btn.text = fallback_label
+		if btn.modulate != Color.WHITE:
+			btn.modulate = Color.WHITE
+		if btn.disabled:
+			btn.disabled = false
+		return false
+	var spell_name: String = ""
+	if _bound_caster.has_method(&"get_equipped_spell_name"):
+		spell_name = String(_bound_caster.call(&"get_equipped_spell_name", slot_index))
+	var is_empty: bool = spell_name.is_empty()
+	var base_name: String = fallback_label if is_empty else spell_name
+	var cd: float = 0.0
+	if _bound_caster.has_method(&"get_remaining_cooldown"):
+		cd = maxf(float(_bound_caster.call(&"get_remaining_cooldown", slot_index)), 0.0)
+	var target_text: String = base_name
+	var target_mod: Color = Color.WHITE
+	var has_cd: bool = cd > 0.05
+	if has_cd:
+		target_text = "%s\n%.1fs" % [base_name, cd]
+		target_mod = Color(0.75, 0.78, 0.85, 0.85)
+	if btn.text != target_text:
+		btn.text = target_text
+	if btn.modulate != target_mod:
+		btn.modulate = target_mod
+	if btn.disabled != is_empty:
+		btn.disabled = is_empty
+	return has_cd or cd > 0.0
 
 
 func bind_player(player: Node) -> void:
@@ -69,49 +131,9 @@ func set_virtual_axis(axis: float) -> void:
 func apply_safe_area_margins(
 	viewport_size: Vector2i, safe_rect: Rect2i, window_size: Vector2i = Vector2i.ZERO
 ) -> void:
-	var container: MarginContainer = _get_safe_area_root()
-	if container == null:
-		return
-	if viewport_size.x <= 0 or viewport_size.y <= 0:
-		_set_margins(container, MIN_EDGE_MARGIN, MIN_EDGE_MARGIN, MIN_EDGE_MARGIN, MIN_EDGE_MARGIN)
-		return
-
-	var scaled_safe: Rect2i = safe_rect
-	if window_size.x > 0 and window_size.y > 0 and safe_rect.size.x > 0 and safe_rect.size.y > 0:
-		var scale_x: float = float(viewport_size.x) / float(window_size.x)
-		var scale_y: float = float(viewport_size.y) / float(window_size.y)
-		var vp_pos := Vector2i(
-			int(ceilf(float(safe_rect.position.x) * scale_x)),
-			int(ceilf(float(safe_rect.position.y) * scale_y)),
-		)
-		var vp_end := Vector2i(
-			int(floorf(float(safe_rect.end.x) * scale_x)),
-			int(floorf(float(safe_rect.end.y) * scale_y)),
-		)
-		scaled_safe = Rect2i(
-			vp_pos,
-			Vector2i(maxi(vp_end.x - vp_pos.x, 0), maxi(vp_end.y - vp_pos.y, 0)),
-		)
-
-	var vp_bounds := Rect2i(Vector2i.ZERO, viewport_size)
-	var clipped: Rect2i = vp_bounds.intersection(scaled_safe)
-	if clipped.size.x <= 0 or clipped.size.y <= 0:
-		_set_margins(container, MIN_EDGE_MARGIN, MIN_EDGE_MARGIN, MIN_EDGE_MARGIN, MIN_EDGE_MARGIN)
-		return
-
-	var left_pad: int = mini(
-		maxi(clipped.position.x, MIN_EDGE_MARGIN), maxi(viewport_size.x - 1, 0)
+	SafeAreaHelpers.apply_to_margin_container(
+		_get_safe_area_root(), MIN_EDGE_MARGIN, viewport_size, safe_rect, window_size
 	)
-	var top_pad: int = mini(maxi(clipped.position.y, MIN_EDGE_MARGIN), maxi(viewport_size.y - 1, 0))
-	var right_pad: int = mini(
-		maxi(viewport_size.x - clipped.end.x, MIN_EDGE_MARGIN),
-		maxi(viewport_size.x - left_pad - 1, 0),
-	)
-	var bottom_pad: int = mini(
-		maxi(viewport_size.y - clipped.end.y, MIN_EDGE_MARGIN),
-		maxi(viewport_size.y - top_pad - 1, 0),
-	)
-	_set_margins(container, left_pad, top_pad, right_pad, bottom_pad)
 
 
 func _unbind_player() -> void:
@@ -130,32 +152,7 @@ func _unbind_player() -> void:
 
 
 func _sync_display_safe_area() -> void:
-	var vp: Viewport = get_viewport()
-	if vp == null:
-		return
-	var vp_size := Vector2i(vp.get_visible_rect().size)
-	var win_size: Vector2i = DisplayServer.window_get_size()
-	if win_size.x <= 0 or win_size.y <= 0 or vp_size.x <= 0 or vp_size.y <= 0:
-		apply_safe_area_margins(vp_size, Rect2i(Vector2i.ZERO, vp_size))
-		return
-	var win_pos: Vector2i = DisplayServer.window_get_position()
-	var win_rect := Rect2i(win_pos, win_size)
-	var raw_safe: Rect2i = DisplayServer.get_display_safe_area()
-	var local_clipped: Rect2i = win_rect.intersection(raw_safe)
-	if local_clipped.size.x <= 0 or local_clipped.size.y <= 0:
-		apply_safe_area_margins(vp_size, Rect2i(Vector2i.ZERO, vp_size))
-		return
-	var local_safe := Rect2i(local_clipped.position - win_pos, local_clipped.size)
-	apply_safe_area_margins(vp_size, local_safe, win_size)
-
-
-func _set_margins(
-	container: MarginContainer, left_px: int, top_px: int, right_px: int, bottom_px: int
-) -> void:
-	container.add_theme_constant_override("margin_left", left_px)
-	container.add_theme_constant_override("margin_top", top_px)
-	container.add_theme_constant_override("margin_right", right_px)
-	container.add_theme_constant_override("margin_bottom", bottom_px)
+	SafeAreaHelpers.sync_from_display(_get_safe_area_root(), self, MIN_EDGE_MARGIN, false)
 
 
 func _get_safe_area_root() -> MarginContainer:
@@ -190,6 +187,14 @@ func _connect_controls() -> void:
 		_bound_viewport = vp
 		if not vp.size_changed.is_connected(_sync_display_safe_area):
 			vp.size_changed.connect(_sync_display_safe_area)
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	var bus: Node = (
+		tree.root.get_node_or_null("GameEvents") if tree != null and tree.root != null else null
+	)
+	if bus != null and bus.has_signal(&"spell_cast"):
+		var cast_sig := Signal(bus, &"spell_cast")
+		if not cast_sig.is_connected(_on_spell_cast):
+			cast_sig.connect(_on_spell_cast)
 
 
 func _disconnect_controls() -> void:
@@ -202,6 +207,20 @@ func _disconnect_controls() -> void:
 	if vp != null and vp.size_changed.is_connected(_sync_display_safe_area):
 		vp.size_changed.disconnect(_sync_display_safe_area)
 	_bound_viewport = null
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	var bus: Node = (
+		tree.root.get_node_or_null("GameEvents") if tree != null and tree.root != null else null
+	)
+	if bus != null and bus.has_signal(&"spell_cast"):
+		var cast_sig := Signal(bus, &"spell_cast")
+		if cast_sig.is_connected(_on_spell_cast):
+			cast_sig.disconnect(_on_spell_cast)
+
+
+func _on_spell_cast(_spell: SpellResource) -> void:
+	if is_instance_valid(_bound_caster):
+		var active_cd: bool = refresh_spell_buttons()
+		set_process(active_cd)
 
 
 func _pop_button(btn: Control) -> void:

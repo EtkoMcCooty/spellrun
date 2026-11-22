@@ -12,6 +12,12 @@ const DEFAULT_RESOURCE_PATHS: Array[String] = [
 	"res://features/combat_spells/data/arcane_nova.tres",
 	"res://features/combat_spells/data/storm_lance.tres",
 ]
+const FUSED_RESOURCE_PATHS: Array[String] = [
+	"res://features/spell_fusion/data/steam_burst.tres",
+	"res://features/spell_fusion/data/plasma_lance.tres",
+	"res://features/spell_fusion/data/glacial_nova.tres",
+	"res://features/spell_fusion/data/tempest_orb.tres",
+]
 const VFX_FRAME_BY_ELEMENT: Dictionary[StringName, int] = {
 	&"fire": 0,
 	&"frost": 1,
@@ -59,6 +65,15 @@ func register_spell(spell: SpellResource) -> bool:
 		_catalogue_order.append(clone.id)
 	_catalogue[clone.id] = clone
 	return true
+
+
+func register_fused_defaults() -> void:
+	for path: String in FUSED_RESOURCE_PATHS:
+		if not ResourceLoader.exists(path):
+			continue
+		var res: Resource = load(path)
+		if res is SpellResource:
+			register_spell(res as SpellResource)
 
 
 func has_spell(spell_id: StringName) -> bool:
@@ -125,6 +140,17 @@ func get_equipped_spell(slot_index: int) -> SpellResource:
 	if not _equipped_by_slot.has(slot_index):
 		return null
 	return get_spell(_equipped_by_slot[slot_index])
+
+
+func get_equipped_spell_name(slot_index: int) -> String:
+	if not _equipped_by_slot.has(slot_index):
+		return ""
+	var spell: SpellResource = _catalogue.get(_equipped_by_slot[slot_index], null)
+	return spell.display_name if spell != null else ""
+
+
+func clear_cooldowns() -> void:
+	_cooldowns_by_spell.clear()
 
 
 func get_remaining_cooldown(slot_index: int) -> float:

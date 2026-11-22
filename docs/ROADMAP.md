@@ -1,6 +1,6 @@
 # Project Roadmap & Execution Ledger (Vertical Slice Architecture)
 
-> **Overall Progress:** 7 / 8 tasks completed (88%)  
+> **Overall Progress:** 8 / 8 tasks completed (100%)  
 > **Last Updated:** 2026-11-22  
 
 ---
@@ -30,4 +30,4 @@ Deliver the complete playable Prototype RPG loop across gear-driven stats, eleme
 
 ### Milestone 3: End-to-End Integration, Android APK Build & Prototype Polish
 Verify the full cross-slice loop in headless CI, tune mobile game feel and landscape framing, and confirm direct Android `.apk` sideloading.
-- [ ] [e2e-smoke-polish] Cross-Slice E2E Smoke & Android APK Verification: Wire full progression loop (hub -> Stage 1 -> Boss 1 rewards -> gear equip -> spell fusion -> save/reload -> Stage 2 & Boss 2), add cross-slice headless smoke tests, polish `game-feel`/HUD scaling, update `CHANGELOG.md`, and verify `spellrun.apk` export for sideloading *(PRD Features 1–5)*.
+- [x] [e2e-smoke-polish] Cross-Slice E2E Smoke & Android APK Verification: Wire full progression loop (hub -> Stage 1 -> Boss 1 rewards -> gear equip -> spell fusion -> save/reload -> Stage 2 & Boss 2), add cross-slice headless smoke tests, polish `game-feel`/HUD scaling, update `CHANGELOG.md`, and verify `spellrun.apk` export for sideloading *(PRD Features 1–5)*.

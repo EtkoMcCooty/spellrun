@@ -9,6 +9,9 @@ enum Route {
 
 const ROUTE_HUB: StringName = &"hub"
 const ROUTE_STAGE_PREFIX: String = "stage_"
+const HUB_SCENE_PATH: String = "res://features/hub/hub_screen.tscn"
+const STAGE_1_SCENE_PATH: String = "res://features/stages/stage_1.tscn"
+const STAGE_2_SCENE_PATH: String = "res://features/stages/stage_2.tscn"
 
 var current_route: Route = Route.HUB
 var active_stage_id: int = 0
@@ -22,9 +25,10 @@ var _transition_seq: int = 0
 func _ready() -> void:
 	_connect_events()
 	save_manager = _ensure_save_manager()
-	navigate_to_hub()
+	_register_default_routes()
 	if is_instance_valid(save_manager):
 		save_manager.load_or_init_profile()
+	navigate_to_hub()
 
 
 func _exit_tree() -> void:
@@ -36,6 +40,27 @@ func register_route(route_key: StringName, factory: Callable) -> void:
 		push_warning("Main.register_route ignored invalid route registration.")
 		return
 	_route_factories[route_key] = factory
+
+
+func _register_default_routes() -> void:
+	var defaults: Dictionary[StringName, String] = {
+		ROUTE_HUB: HUB_SCENE_PATH,
+		&"stage_1": STAGE_1_SCENE_PATH,
+		&"stage_2": STAGE_2_SCENE_PATH,
+	}
+	for route_key: StringName in defaults:
+		if _route_factories.has(route_key):
+			continue
+		var path: String = defaults[route_key]
+		if ResourceLoader.exists(path):
+			_route_factories[route_key] = _instantiate_packed_scene.bind(path)
+
+
+func _instantiate_packed_scene(scene_path: String) -> Node:
+	var packed: PackedScene = load(scene_path) as PackedScene
+	if packed == null:
+		return null
+	return packed.instantiate()
 
 
 func navigate_to_hub() -> Node:
@@ -140,6 +165,8 @@ func _transition_to(route: Route, stage_id: int, scene_instance: Node) -> Node:
 		return null
 	current_route = route
 	active_stage_id = stage_id
+	if is_instance_valid(save_manager) and scene_instance.has_method(&"hydrate_from_profile"):
+		scene_instance.call(&"hydrate_from_profile", save_manager.get_profile().to_dictionary())
 	container.add_child(scene_instance)
 	return scene_instance
 
