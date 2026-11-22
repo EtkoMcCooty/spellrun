@@ -11,6 +11,8 @@ const VALID_DELIVERY_TYPES: Array[StringName] = [
 	DELIVERY_AOE,
 	DELIVERY_BEAM,
 ]
+const STARTER_SPELL_IDS: Array[String] = ["firebolt", "frost_shard"]
+const MAX_ACTIVE_SLOTS: int = 2
 
 @export var id: StringName = &""
 @export var display_name: String = ""
@@ -26,9 +28,11 @@ func clone_deep() -> SpellResource:
 
 
 func is_valid() -> bool:
-	var has_id: bool = not String(id).strip_edges().is_empty()
+	var id_str: String = String(id)
+	var el_str: String = String(element)
+	var has_id: bool = not id_str.is_empty() and id_str == id_str.strip_edges()
 	var has_name: bool = not display_name.strip_edges().is_empty()
-	var has_element: bool = not String(element).strip_edges().is_empty()
+	var has_element: bool = not el_str.is_empty() and el_str == el_str.strip_edges()
 	var valid_damage: bool = is_finite(base_damage) and base_damage >= 0.0
 	var valid_cooldown: bool = is_finite(cooldown_sec) and cooldown_sec > 0.0
 	var valid_delivery: bool = delivery_type in VALID_DELIVERY_TYPES

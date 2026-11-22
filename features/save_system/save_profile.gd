@@ -5,7 +5,7 @@ extends Resource
 
 const SCHEMA_VERSION: int = 1
 const STARTER_GEAR_IDS: Array[String] = GearItemResource.STARTER_GEAR_IDS
-const STARTER_SPELL_IDS: Array[String] = ["firebolt", "frost_shard"]
+const STARTER_SPELL_IDS: Array[String] = SpellResource.STARTER_SPELL_IDS
 const STARTER_STAGE: int = 1
 const MAX_SAFE_JSON_INT: int = 9007199254740991
 
@@ -29,7 +29,7 @@ static func create_starter() -> SaveProfile:
 		int(GearItemResource.GearSlot.HAT): "hat_novice",
 	}
 	profile.unlocked_spell_ids.assign(STARTER_SPELL_IDS)
-	profile.equipped_spell_ids.assign([STARTER_SPELL_IDS[0]])
+	profile.equipped_spell_ids.assign(STARTER_SPELL_IDS.slice(0, SpellResource.MAX_ACTIVE_SLOTS))
 	profile.highest_unlocked_stage = STARTER_STAGE
 	return profile
 
@@ -73,6 +73,8 @@ static func from_dictionary(raw: Variant) -> SaveProfile:
 	var candidate_spells: Array[String] = _sanitise_string_list(data.get("equipped_spell_ids", []))
 	var valid_equipped: Array[String] = []
 	for spell_id: String in candidate_spells:
+		if valid_equipped.size() >= SpellResource.MAX_ACTIVE_SLOTS:
+			break
 		if unlocked_set.has(spell_id):
 			valid_equipped.append(spell_id)
 	if valid_equipped.is_empty():

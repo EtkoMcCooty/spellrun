@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="SpellResource" format=3]
+
+[ext_resource type="Script" path="res://shared/models/spell_resource.gd" id="1_spell"]
+
+[resource]
+script = ExtResource("1_spell")
+id = &"frost_shard"
+display_name = "Frost Shard"
+element = &"frost"
+base_damage = 14.0
+cooldown_sec = 0.45
+delivery_type = &"projectile"
+is_fused = false
