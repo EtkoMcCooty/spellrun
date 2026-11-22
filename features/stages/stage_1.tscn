@@ -1,0 +1,100 @@
+[gd_scene format=4]
+
+[ext_resource type="Script" path="res://features/stages/stage_controller.gd" id="1_ctrl"]
+[ext_resource type="Resource" path="res://features/stages/stage_1_config.tres" id="2_cfg"]
+[ext_resource type="TileSet" path="res://features/stages/stage_tileset.tres" id="3_oh8g7"]
+[ext_resource type="PackedScene" path="res://features/player/player_mage.tscn" id="3_player"]
+[ext_resource type="Script" path="res://features/combat_spells/spell_caster.gd" id="4_caster"]
+[ext_resource type="PackedScene" path="res://features/touch_hud/touch_hud.tscn" id="5_hud"]
+[ext_resource type="Script" path="res://features/player/player_mage.gd" id="5_naauf"]
+[ext_resource type="Script" path="res://features/touch_hud/touch_hud.gd" id="8_cfx4h"]
+
+[node name="Stage1" type="Node2D" unique_id=1517582980]
+script = ExtResource("1_ctrl")
+config = ExtResource("2_cfg")
+
+[node name="TerrainLayer" type="TileMapLayer" parent="." unique_id=1161466856]
+tile_map_data = PackedByteArray("AAD+/wgAAAAAAAAAAAD+/wkAAAABAAAAAAD//wgAAAAAAAAAAAD//wkAAAABAAAAAAAAAAgAAAAAAAAAAAAAAAkAAAABAAAAAAABAAgAAAAAAAAAAAABAAkAAAABAAAAAAACAAgAAAAAAAAAAAACAAkAAAABAAAAAAADAAgAAAAAAAAAAAADAAkAAAABAAAAAAAEAAgAAAAAAAAAAAAEAAkAAAABAAAAAAAFAAgAAAAAAAAAAAAFAAkAAAABAAAAAAAGAAgAAAAAAAAAAAAGAAkAAAABAAAAAAAHAAgAAAAAAAAAAAAHAAkAAAABAAAAAAAIAAgAAAAAAAAAAAAIAAkAAAABAAAAAAAJAAgAAAAAAAAAAAAJAAkAAAABAAAAAAAKAAgAAAAAAAAAAAAKAAkAAAABAAAAAAALAAgAAAAAAAAAAAALAAkAAAABAAAAAAAMAAgAAAAAAAAAAAAMAAkAAAABAAAAAAANAAgAAAAAAAAAAAANAAkAAAABAAAAAAAOAAgAAAAAAAAAAAAOAAkAAAABAAAAAAAPAAgAAAAAAAAAAAAPAAkAAAABAAAAAAAQAAgAAAAAAAAAAAAQAAkAAAABAAAAAAARAAgAAAAAAAAAAAARAAkAAAABAAAAAAASAAgAAAAAAAAAAAASAAkAAAABAAAAAAATAAgAAAAAAAAAAAATAAkAAAABAAAAAAAUAAgAAAAAAAAAAAAUAAkAAAABAAAAAAAVAAgAAAAAAAAAAAAVAAkAAAABAAAAAAAWAAgAAAAAAAAAAAAWAAkAAAABAAAAAAAXAAgAAAAAAAAAAAAXAAkAAAABAAAAAAAYAAgAAAAAAAAAAAAYAAkAAAABAAAAAAD+/wAAAAABAAAAAAAYAAAAAAABAAAAAAD+/wEAAAABAAAAAAAYAAEAAAABAAAAAAD+/wIAAAABAAAAAAAYAAIAAAABAAAAAAD+/wMAAAABAAAAAAAYAAMAAAABAAAAAAD+/wQAAAABAAAAAAAYAAQAAAABAAAAAAD+/wUAAAABAAAAAAAYAAUAAAABAAAAAAD+/wYAAAABAAAAAAAYAAYAAAABAAAAAAD+/wcAAAABAAAAAAAYAAcAAAABAAAAAAAEAAYA//////////8FAAYA//////////8GAAYA//////////8HAAYA//////////8LAAUA//////////8MAAUA//////////8NAAUA//////////8OAAUA//////////8RAAYA//////////8SAAYA//////////8TAAYA//////////8UAAYA//////////8EAAcAAAACAAAAAAAFAAcAAAACAAAAAAAGAAcAAAACAAAAAAAHAAcAAAACAAAAAAALAAYAAAACAAAAAAAMAAYAAAACAAAAAAANAAYAAAACAAAAAAAOAAYAAAACAAAAAAARAAcAAAACAAAAAAASAAcAAAACAAAAAAATAAcAAAACAAAAAAAUAAcAAAACAAAAAAA=")
+tile_set = ExtResource("3_oh8g7")
+
+[node name="ActorsLayer" type="Node2D" parent="." unique_id=792708473]
+
+[node name="PlayerMage" type="CharacterBody2D" parent="." unique_id=111918055 instance=ExtResource("3_player")]
+position = Vector2(180, 440)
+collision_layer = 2
+script = ExtResource("5_naauf")
+
+[node name="SpellCaster" type="Node2D" parent="PlayerMage" unique_id=2007954442]
+script = ExtResource("4_caster")
+
+[node name="TouchHUD" type="CanvasLayer" parent="." unique_id=1013011763 instance=ExtResource("5_hud")]
+script = ExtResource("8_cfx4h")
+
+[node name="StageHUD" type="CanvasLayer" parent="." unique_id=102032731]
+layer = 10
+
+[node name="TopBar" type="MarginContainer" parent="StageHUD" unique_id=2103978707]
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 52.0
+grow_horizontal = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 24
+
+[node name="StageStatusLabel" type="Label" parent="StageHUD/TopBar" unique_id=1415494616]
+layout_mode = 2
+text = "Stage 1 | HP: 100/100"
+
+[node name="OutcomeOverlay" type="ColorRect" parent="StageHUD" unique_id=32954973]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.05, 0.06, 0.09, 0.72)
+
+[node name="CenterPanel" type="PanelContainer" parent="StageHUD/OutcomeOverlay" unique_id=773469069]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -220.0
+offset_top = -110.0
+offset_right = 220.0
+offset_bottom = 110.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBox" type="VBoxContainer" parent="StageHUD/OutcomeOverlay/CenterPanel" unique_id=1610186672]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="OutcomeTitleLabel" type="Label" parent="StageHUD/OutcomeOverlay/CenterPanel/VBox" unique_id=1021788139]
+layout_mode = 2
+text = "Stage Cleared!"
+horizontal_alignment = 1
+
+[node name="OutcomeDetailLabel" type="Label" parent="StageHUD/OutcomeOverlay/CenterPanel/VBox" unique_id=24683257]
+layout_mode = 2
+text = "Rewards collected."
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="Buttons" type="HBoxContainer" parent="StageHUD/OutcomeOverlay/CenterPanel/VBox" unique_id=2051265450]
+layout_mode = 2
+theme_override_constants/separation = 16
+alignment = 1
+
+[node name="RetryButton" type="Button" parent="StageHUD/OutcomeOverlay/CenterPanel/VBox/Buttons" unique_id=2052598282]
+custom_minimum_size = Vector2(140, 44)
+layout_mode = 2
+text = "Retry Stage"
+
+[node name="HubButton" type="Button" parent="StageHUD/OutcomeOverlay/CenterPanel/VBox/Buttons" unique_id=784573790]
+custom_minimum_size = Vector2(140, 44)
+layout_mode = 2
+text = "Return to Hub"

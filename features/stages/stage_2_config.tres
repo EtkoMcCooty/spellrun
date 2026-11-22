@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="StageConfig" format=3]
+
+[ext_resource type="Script" path="res://features/stages/stage_config.gd" id="1_cfg"]
+
+[resource]
+script = ExtResource("1_cfg")
+stage_id = 2
+title = "Obsidian Spire"
+wave_enemy_counts = Array[int]([3, 4])
+enemy_max_health = 65
+enemy_move_speed = 120.0
+enemy_contact_damage = 14.0
+enemy_currency_reward = 15
+enemy_sprite_frame = 1
+boss_scene_path = "res://features/bosses/stage_2_boss.tscn"
+completion_currency = 50
+completion_gear_ids = Array[String]([])

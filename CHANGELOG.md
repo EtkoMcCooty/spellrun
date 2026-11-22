@@ -4,6 +4,8 @@ All notable user-facing changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- Added two playable sidescrolling stages (Mossbound Ruins and Obsidian Spire) with enemy waves, custom terrain tiles and creature sprites, escalating boss battles (Stone Warden and multi-phase Archon Sovereign), stage victory currency and gear drops, and clean retry or hub return on defeat.
+
 - Added the Spell Fusion Workshop so you can preview elemental spell combinations (Steam Burst, Plasma Lance, Glacial Nova, and Tempest Orb), spend earned currency to unlock fused spells, and equip them directly into your active spell slots.
 
 - Added four elemental spells you can cast in battle (Firebolt, Frost Shard, Arcane Nova, and Storm Lance), each with its own cooldown, spell effects, and impact feedback. Faster casting now shortens spell cooldowns.

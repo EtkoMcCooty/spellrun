@@ -35,3 +35,20 @@ signal save_requested
 ## unlocked_spell_ids, equipped_spell_ids, highest_unlocked_stage
 @warning_ignore("unused_signal")
 signal save_loaded(profile: Dictionary)
+
+var latest_currency: int = 0
+
+
+func _ready() -> void:
+	if not save_loaded.is_connected(_on_save_loaded):
+		save_loaded.connect(_on_save_loaded)
+	if not currency_changed.is_connected(_on_currency_changed):
+		currency_changed.connect(_on_currency_changed)
+
+
+func _on_save_loaded(profile: Dictionary) -> void:
+	latest_currency = maxi(int(profile.get("currency", 0)), 0)
+
+
+func _on_currency_changed(new_balance: int, _delta: int) -> void:
+	latest_currency = maxi(new_balance, 0)
