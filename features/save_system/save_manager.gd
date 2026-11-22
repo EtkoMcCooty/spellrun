@@ -225,6 +225,7 @@ func _event_bindings(bus: Node) -> Array[Array]:
 		[Signal(bus, &"save_requested"), _on_save_requested],
 		[Signal(bus, &"currency_changed"), _on_currency_changed],
 		[Signal(bus, &"gear_equipped"), _on_gear_equipped],
+		[Signal(bus, &"spell_equipped"), _on_spell_equipped],
 		[Signal(bus, &"spell_fused"), _on_spell_fused],
 		[Signal(bus, &"stage_completed"), _on_stage_completed],
 	]
@@ -270,6 +271,36 @@ func _on_gear_equipped(slot: int, item: GearItemResource) -> void:
 	if not (gear_id in profile.owned_gear_ids):
 		profile.owned_gear_ids.append(gear_id)
 	profile.equipped_gear_by_slot[slot] = gear_id
+
+
+func _on_spell_equipped(slot_index: int, spell: SpellResource) -> void:
+	if slot_index < 0 or slot_index >= SpellResource.MAX_ACTIVE_SLOTS:
+		return
+	if spell == null or not spell.is_valid():
+		return
+	var profile: SaveProfile = _ensure_profile()
+	var spell_id: String = String(spell.id).strip_edges()
+	if spell_id.is_empty():
+		return
+	if not (spell_id in profile.unlocked_spell_ids):
+		profile.unlocked_spell_ids.append(spell_id)
+	var slots: Array[String] = []
+	for idx: int in range(SpellResource.MAX_ACTIVE_SLOTS):
+		if idx < profile.equipped_spell_ids.size():
+			slots.append(String(profile.equipped_spell_ids[idx]).strip_edges())
+		else:
+			slots.append("")
+	var prev_in_target: String = slots[slot_index]
+	for other_idx: int in range(SpellResource.MAX_ACTIVE_SLOTS):
+		if other_idx != slot_index and slots[other_idx] == spell_id:
+			slots[other_idx] = prev_in_target
+			break
+	slots[slot_index] = spell_id
+	var updated: Array[String] = []
+	for entry: String in slots:
+		if not entry.is_empty() and not (entry in updated):
+			updated.append(entry)
+	profile.equipped_spell_ids = updated
 
 
 func _on_spell_fused(result_spell: SpellResource, _currency_spent: int) -> void:

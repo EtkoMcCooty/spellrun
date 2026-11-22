@@ -122,7 +122,33 @@ func equip_fused_spell(slot_index: int, spell_id: StringName = &"") -> bool:
 	var equipped: SpellResource = spell_book.get_equipped_spell(slot_index)
 	_refresh_equip_buttons()
 	equipped_spell_changed.emit(slot_index, equipped)
+	_emit_spell_equipped_events(slot_index, equipped)
 	return true
+
+
+func apply_save_dictionary(profile_dict: Dictionary) -> void:
+	if registry == null:
+		registry = FusionRegistry.create_with_defaults()
+	if spell_book == null:
+		spell_book = SpellBook.create_with_defaults(false)
+	registry.register_spells_into_book(spell_book)
+	spell_book.apply_save_dictionary(profile_dict)
+	currency_balance = maxi(int(profile_dict.get("currency", 0)), 0)
+	_status_message = ""
+	_refresh_ui()
+
+
+func _emit_spell_equipped_events(slot_index: int, spell: SpellResource) -> void:
+	var tree: SceneTree = get_tree()
+	if tree == null or tree.root == null:
+		return
+	var bus: Node = tree.root.get_node_or_null("GameEvents")
+	if bus == null:
+		return
+	if bus.has_signal(&"spell_equipped") and spell != null:
+		Signal(bus, &"spell_equipped").emit(slot_index, spell.clone_deep())
+	if bus.has_signal(&"save_requested"):
+		Signal(bus, &"save_requested").emit()
 
 
 func _emit_fusion_events(fused_spell: SpellResource, spent: int) -> void:

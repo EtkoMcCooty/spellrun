@@ -23,6 +23,7 @@ var _boss_scene: PackedScene = null
 @onready var spell_caster: SpellCaster = get_node_or_null("PlayerMage/SpellCaster") as SpellCaster
 @onready var touch_hud: TouchHUD = get_node_or_null("TouchHUD") as TouchHUD
 @onready var actors_layer: Node2D = get_node_or_null("ActorsLayer") as Node2D
+@onready var top_bar: MarginContainer = get_node_or_null("StageHUD/TopBar") as MarginContainer
 @onready var status_hud_label: Label = get_node_or_null("StageHUD/TopBar/StageStatusLabel") as Label
 @onready var outcome_overlay: Control = get_node_or_null("StageHUD/OutcomeOverlay") as Control
 @onready var outcome_title_label: Label = (
@@ -43,16 +44,35 @@ func _ready() -> void:
 	_connect_ui_buttons()
 	_connect_event_bus()
 	_bind_player_and_hud()
+	_sync_top_bar_safe_area()
 	start_stage()
 
 
 func _exit_tree() -> void:
+	JuiceHelpers.reset_time_scale()
 	_disconnect_ui_buttons()
 	_disconnect_event_bus()
 	if is_instance_valid(player) and player.defeated.is_connected(_on_player_defeated):
 		player.defeated.disconnect(_on_player_defeated)
 	if is_instance_valid(player) and player.health_changed.is_connected(_on_player_health_changed):
 		player.health_changed.disconnect(_on_player_health_changed)
+
+
+func hydrate_from_profile(profile_dict: Dictionary) -> void:
+	set_currency_balance(int(profile_dict.get("currency", 0)))
+	var inv: GearInventory = GearInventory.create_with_defaults(false)
+	inv.apply_save_dictionary(profile_dict)
+	var stats: MageStats = inv.get_current_stats()
+	if is_instance_valid(player):
+		player.current_stats = stats.clone_deep()
+		if not stage_finished:
+			player.reset_for_stage(player_spawn_pos)
+	if is_instance_valid(spell_caster):
+		spell_caster.current_stats = stats.clone_deep()
+		spell_caster.apply_save_dictionary(profile_dict)
+	if is_instance_valid(touch_hud) and is_instance_valid(spell_caster):
+		touch_hud.bind_spell_caster(spell_caster)
+	_update_hud_label()
 
 
 func set_currency_balance(balance: int) -> void:
@@ -115,6 +135,8 @@ func _bind_player_and_hud() -> void:
 	if is_instance_valid(spell_caster):
 		var container: Node = actors_layer if is_instance_valid(actors_layer) else self
 		spell_caster.projectile_parent = container
+		if is_instance_valid(touch_hud):
+			touch_hud.bind_spell_caster(spell_caster)
 
 
 func _clear_encounters() -> void:
@@ -309,9 +331,19 @@ func _connect_event_bus() -> void:
 		var cur_sig := Signal(bus, &"currency_changed")
 		if not cur_sig.is_connected(_on_currency_changed):
 			cur_sig.connect(_on_currency_changed)
+	if bus.has_signal(&"feedback_requested"):
+		var fb_sig := Signal(bus, &"feedback_requested")
+		if not fb_sig.is_connected(_on_feedback_requested):
+			fb_sig.connect(_on_feedback_requested)
+	var vp: Viewport = get_viewport()
+	if vp != null and not vp.size_changed.is_connected(_sync_top_bar_safe_area):
+		vp.size_changed.connect(_sync_top_bar_safe_area)
 
 
 func _disconnect_event_bus() -> void:
+	var vp: Viewport = get_viewport()
+	if vp != null and vp.size_changed.is_connected(_sync_top_bar_safe_area):
+		vp.size_changed.disconnect(_sync_top_bar_safe_area)
 	var bus: Node = _get_event_bus()
 	if bus == null:
 		return
@@ -323,6 +355,49 @@ func _disconnect_event_bus() -> void:
 		var cur_sig := Signal(bus, &"currency_changed")
 		if cur_sig.is_connected(_on_currency_changed):
 			cur_sig.disconnect(_on_currency_changed)
+	if bus.has_signal(&"feedback_requested"):
+		var fb_sig := Signal(bus, &"feedback_requested")
+		if fb_sig.is_connected(_on_feedback_requested):
+			fb_sig.disconnect(_on_feedback_requested)
+
+
+func _on_feedback_requested(tier: StringName, _world_pos: Vector2) -> void:
+	if not is_instance_valid(player) or not is_instance_valid(player.shake_camera):
+		return
+	var profile: Dictionary = JuiceHelpers.get_tier_profile(tier)
+	var trauma: float = float(profile.get("trauma", 0.0))
+	if trauma > 0.0:
+		player.shake_camera.add_trauma(trauma)
+
+
+func _sync_top_bar_safe_area() -> void:
+	if not is_instance_valid(top_bar):
+		return
+	var vp: Viewport = get_viewport()
+	if vp == null:
+		return
+	var vp_size := Vector2i(vp.get_visible_rect().size)
+	var win_size: Vector2i = DisplayServer.window_get_size()
+	var left_pad: int = 24
+	var top_pad: int = 16
+	var right_pad: int = 24
+	if win_size.x > 0 and win_size.y > 0 and vp_size.x > 0 and vp_size.y > 0:
+		var win_pos: Vector2i = DisplayServer.window_get_position()
+		var local_clipped: Rect2i = Rect2i(win_pos, win_size).intersection(
+			DisplayServer.get_display_safe_area()
+		)
+		if local_clipped.size.x > 0 and local_clipped.size.y > 0:
+			var local_pos: Vector2i = local_clipped.position - win_pos
+			var sx: float = float(vp_size.x) / float(win_size.x)
+			var sy: float = float(vp_size.y) / float(win_size.y)
+			left_pad = maxi(int(ceilf(float(local_pos.x) * sx)), 24)
+			top_pad = maxi(int(ceilf(float(local_pos.y) * sy)), 16)
+			right_pad = maxi(
+				vp_size.x - int(floorf(float(local_pos.x + local_clipped.size.x) * sx)), 24
+			)
+	top_bar.add_theme_constant_override("margin_left", left_pad)
+	top_bar.add_theme_constant_override("margin_top", top_pad)
+	top_bar.add_theme_constant_override("margin_right", right_pad)
 
 
 func _on_save_loaded(profile: Dictionary) -> void:

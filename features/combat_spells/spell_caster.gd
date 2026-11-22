@@ -77,6 +77,10 @@ func unlock_spell(spell_id: StringName) -> bool:
 	return _ensure_spell_book().unlock_spell(spell_id)
 
 
+func apply_save_dictionary(profile: Dictionary) -> void:
+	_ensure_spell_book().apply_save_dictionary(profile)
+
+
 func cast_slot(slot_index: int) -> Node2D:
 	if not is_inside_tree():
 		return null
@@ -160,6 +164,9 @@ func _resolve_spawn_container() -> Node:
 func _ensure_spell_book() -> SpellBook:
 	if spell_book == null:
 		spell_book = SpellBook.create_with_defaults(true)
+		var registry: FusionRegistry = FusionRegistry.create_with_defaults()
+		if registry != null:
+			registry.register_spells_into_book(spell_book)
 	return spell_book
 
 

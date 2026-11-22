@@ -10,6 +10,7 @@ signal dodge_requested
 const MIN_EDGE_MARGIN: int = 16
 
 var _bound_player: Node = null
+var _bound_caster: SpellCaster = null
 var _bound_viewport: Viewport = null
 var _button_tweens: Dictionary[int, Tween] = {}
 var _spell1_cb: Callable = _on_spell_pressed.bind(0)
@@ -32,13 +33,51 @@ func _enter_tree() -> void:
 func _ready() -> void:
 	_connect_controls()
 	_sync_display_safe_area()
+	refresh_spell_buttons()
+
+
+func _process(_delta: float) -> void:
+	if is_instance_valid(_bound_caster):
+		refresh_spell_buttons()
 
 
 func _exit_tree() -> void:
 	virtual_axis_changed.emit(0.0)
 	_unbind_player()
+	_bound_caster = null
 	_disconnect_controls()
 	_cleanup_button_tweens()
+
+
+func bind_spell_caster(caster: SpellCaster) -> void:
+	_bound_caster = caster
+	refresh_spell_buttons()
+
+
+func refresh_spell_buttons() -> void:
+	var book: SpellBook = _bound_caster.spell_book if is_instance_valid(_bound_caster) else null
+	_update_spell_button(spell1_button, book, 0, "Spell 1")
+	_update_spell_button(spell2_button, book, 1, "Spell 2")
+
+
+func _update_spell_button(
+	btn: Button, book: SpellBook, slot_index: int, fallback_label: String
+) -> void:
+	if not is_instance_valid(btn):
+		return
+	if book == null:
+		btn.text = fallback_label
+		btn.disabled = false
+		return
+	var spell: SpellResource = book.get_equipped_spell(slot_index)
+	var base_name: String = spell.display_name if spell != null else fallback_label
+	var cd: float = book.get_remaining_cooldown(slot_index)
+	if cd > 0.05:
+		btn.text = "%s\n%.1fs" % [base_name, cd]
+		btn.modulate = Color(0.75, 0.78, 0.85, 0.85)
+	else:
+		btn.text = base_name
+		btn.modulate = Color.WHITE
 
 
 func bind_player(player: Node) -> void:
