@@ -1,0 +1,23 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://features/bosses/stage_2_boss.gd" id="1_boss2"]
+[ext_resource type="Texture2D" path="res://assets/sprites/enemies_bosses_sheet.png" id="2_sheet"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_boss2"]
+size = Vector2(58, 66)
+
+[node name="Stage2Boss" type="CharacterBody2D"]
+script = ExtResource("1_boss2")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("RectangleShape2D_boss2")
+
+[node name="VisualPivot" type="Node2D" parent="."]
+position = Vector2(0, 33)
+
+[node name="Sprite2D" type="Sprite2D" parent="VisualPivot"]
+position = Vector2(0, -33)
+scale = Vector2(1.3, 1.3)
+texture = ExtResource("2_sheet")
+hframes = 4
+frame = 3

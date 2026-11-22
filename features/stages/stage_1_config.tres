@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="StageConfig" format=3]
+
+[ext_resource type="Script" path="res://features/stages/stage_config.gd" id="1_cfg"]
+
+[resource]
+script = ExtResource("1_cfg")
+stage_id = 1
+title = "Mossbound Ruins"
+wave_enemy_counts = Array[int]([2, 3])
+enemy_max_health = 40
+enemy_move_speed = 95.0
+enemy_contact_damage = 10.0
+enemy_currency_reward = 10
+enemy_sprite_frame = 0
+boss_scene_path = "res://features/bosses/stage_1_boss.tscn"
+completion_currency = 25
+completion_gear_ids = Array[String]([])

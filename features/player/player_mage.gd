@@ -3,6 +3,9 @@ extends CharacterBody2D
 
 ## Sidescrolling CharacterBody2D mage controller with grounded jump, dodge dash, and game feel.
 
+signal health_changed(current_hp: int, max_hp: int)
+signal defeated
+
 enum State {
 	IDLE,
 	RUN,
@@ -26,6 +29,7 @@ const INPUT_ACTIONS: Array[StringName] = [
 @export_range(0.0, 3000.0, 10.0, "or_greater") var dodge_speed: float = 560.0
 @export_range(0.01, 2.0, 0.01) var dodge_duration_sec: float = 0.22
 @export_range(0.0, 10.0, 0.05, "or_greater") var dodge_cooldown_sec: float = 0.65
+@export_range(0.0, 5.0, 0.05, "or_greater") var hurt_invuln_sec: float = 0.45
 
 var current_state: State = State.IDLE
 var facing_direction: int = 1
@@ -35,6 +39,7 @@ var current_health: int = MageStats.BASE_MAX_HEALTH
 var _virtual_axis: float = 0.0
 var _dodge_timer_sec: float = 0.0
 var _dodge_cooldown_timer_sec: float = 0.0
+var _invuln_timer_sec: float = 0.0
 var _was_on_floor: bool = false
 var _squash_tween: Tween = null
 
@@ -116,6 +121,51 @@ func request_dodge() -> bool:
 	return true
 
 
+func is_invulnerable() -> bool:
+	return current_state == State.DODGE or _invuln_timer_sec > 0.0
+
+
+func reset_for_stage(spawn_pos: Vector2 = Vector2.ZERO) -> void:
+	position = spawn_pos
+	velocity = Vector2.ZERO
+	current_state = State.IDLE
+	_dodge_timer_sec = 0.0
+	_dodge_cooldown_timer_sec = 0.0
+	_invuln_timer_sec = 0.0
+	var max_hp: int = (
+		maxi(current_stats.max_health, 1) if current_stats != null else MageStats.BASE_MAX_HEALTH
+	)
+	current_health = max_hp
+	health_changed.emit(current_health, max_hp)
+	_update_visuals()
+
+
+func apply_damage(
+	amount: float,
+	_element: StringName = &"physical",
+	source_pos: Vector2 = Vector2.ZERO,
+) -> int:
+	if current_health <= 0 or not is_finite(amount) or amount <= 0.0 or is_invulnerable():
+		return 0
+	var defence: float = (
+		maxf(current_stats.defence, 0.0)
+		if current_stats != null and is_finite(current_stats.defence)
+		else 0.0
+	)
+	var mitigated: int = maxi(int(round(amount - defence)), 1)
+	var actual_damage: int = mini(mitigated, current_health)
+	current_health -= actual_damage
+	_invuln_timer_sec = _safe_non_neg(hurt_invuln_sec, 0.45)
+	apply_knockback(source_pos, 220.0, -140.0)
+	var max_hp: int = (
+		maxi(current_stats.max_health, 1) if current_stats != null else MageStats.BASE_MAX_HEALTH
+	)
+	health_changed.emit(current_health, max_hp)
+	if current_health <= 0:
+		defeated.emit()
+	return actual_damage
+
+
 func apply_knockback(source_pos: Vector2, force: float, upward_lift: float = -120.0) -> void:
 	if not is_finite(force) or force <= 0.0:
 		return
@@ -136,6 +186,7 @@ func step_movement(delta: float) -> void:
 		velocity = Vector2.ZERO
 
 	_dodge_cooldown_timer_sec = maxf(_dodge_cooldown_timer_sec - delta, 0.0)
+	_invuln_timer_sec = maxf(_invuln_timer_sec - delta, 0.0)
 	var move_axis: float = _read_move_axis()
 
 	if current_state == State.DODGE:
