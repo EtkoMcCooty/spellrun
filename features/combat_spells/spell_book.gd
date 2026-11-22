@@ -3,7 +3,7 @@ extends RefCounted
 
 ## Pure headless-safe spell catalogue, 2-slot active spell bar, and cooldown tracker.
 
-const MAX_ACTIVE_SLOTS: int = 2
+const MAX_ACTIVE_SLOTS: int = SpellResource.MAX_ACTIVE_SLOTS
 const SAVE_SCHEMA_VERSION: int = 1
 const INVALID_VFX_FRAME: int = -1
 const DEFAULT_RESOURCE_PATHS: Array[String] = [
@@ -23,7 +23,7 @@ var _catalogue: Dictionary[StringName, SpellResource] = {}
 var _catalogue_order: Array[StringName] = []
 var _unlocked: Dictionary[StringName, bool] = {}
 var _equipped_by_slot: Dictionary[int, StringName] = {}
-var _cooldowns_by_slot: Dictionary[int, float] = {}
+var _cooldowns_by_spell: Dictionary[StringName, float] = {}
 
 
 static func get_vfx_frame(element: StringName) -> int:
@@ -48,6 +48,9 @@ static func create_with_defaults(load_starter_spells: bool = true) -> SpellBook:
 
 func register_spell(spell: SpellResource) -> bool:
 	if spell == null or not spell.is_valid():
+		return false
+	var existing: SpellResource = _catalogue.get(spell.id, null)
+	if existing != null and not existing.is_fused and spell.is_fused:
 		return false
 	var clone: SpellResource = spell.clone_deep()
 	if clone == null:
@@ -106,6 +109,14 @@ func equip_spell_to_slot(slot_index: int, spell_id: StringName) -> bool:
 	var spell: SpellResource = _catalogue.get(spell_id, null)
 	if spell == null or not spell.is_valid():
 		return false
+	var prev_in_target: StringName = _equipped_by_slot.get(slot_index, &"")
+	for other_slot: int in _equipped_by_slot.keys():
+		if other_slot != slot_index and _equipped_by_slot[other_slot] == spell_id:
+			if prev_in_target != &"":
+				_equipped_by_slot[other_slot] = prev_in_target
+			else:
+				_equipped_by_slot.erase(other_slot)
+			break
 	_equipped_by_slot[slot_index] = spell_id
 	return true
 
@@ -119,7 +130,10 @@ func get_equipped_spell(slot_index: int) -> SpellResource:
 func get_remaining_cooldown(slot_index: int) -> float:
 	if slot_index < 0 or slot_index >= MAX_ACTIVE_SLOTS:
 		return 0.0
-	return maxf(_cooldowns_by_slot.get(slot_index, 0.0), 0.0)
+	if not _equipped_by_slot.has(slot_index):
+		return 0.0
+	var spell_id: StringName = _equipped_by_slot[slot_index]
+	return maxf(_cooldowns_by_spell.get(spell_id, 0.0), 0.0)
 
 
 func can_cast_slot(slot_index: int) -> bool:
@@ -142,7 +156,7 @@ func try_start_cast(slot_index: int, stats: MageStats = null) -> Dictionary:
 	var safe_stats: MageStats = stats if stats != null else MageStats.new()
 	var scaled_damage: float = spell.compute_scaled_damage(safe_stats)
 	var effective_cooldown: float = safe_stats.compute_effective_cooldown(spell.cooldown_sec)
-	_cooldowns_by_slot[slot_index] = effective_cooldown
+	_cooldowns_by_spell[spell.id] = effective_cooldown
 	return {
 		"ok": true,
 		"spell": spell,
@@ -154,20 +168,20 @@ func try_start_cast(slot_index: int, stats: MageStats = null) -> Dictionary:
 func step_cooldowns(delta: float) -> void:
 	if not is_finite(delta) or delta <= 0.0:
 		return
-	for slot_index: int in _cooldowns_by_slot.keys():
-		var remaining: float = _cooldowns_by_slot[slot_index] - delta
+	for spell_id: StringName in _cooldowns_by_spell.keys():
+		var remaining: float = _cooldowns_by_spell[spell_id] - delta
 		if remaining <= 0.0:
-			_cooldowns_by_slot.erase(slot_index)
+			_cooldowns_by_spell.erase(spell_id)
 		else:
-			_cooldowns_by_slot[slot_index] = remaining
+			_cooldowns_by_spell[spell_id] = remaining
 
 
 func apply_save_dictionary(profile_dict: Dictionary) -> void:
 	_unlocked.clear()
 	_equipped_by_slot.clear()
-	_cooldowns_by_slot.clear()
+	_cooldowns_by_spell.clear()
 
-	if profile_dict.has("version") and not _is_supported_save_version(profile_dict["version"]):
+	if not _is_supported_save_version(profile_dict.get("version", -1)):
 		push_warning("SpellBook rejected unsupported save version; restoring starter spells.")
 		_apply_starter_loadout()
 		return
@@ -195,7 +209,7 @@ func _apply_starter_unlocks() -> void:
 func _apply_starter_loadout() -> void:
 	_unlocked.clear()
 	_equipped_by_slot.clear()
-	_cooldowns_by_slot.clear()
+	_cooldowns_by_spell.clear()
 	_apply_starter_unlocks()
 	var slot: int = 0
 	for raw_id: String in SpellResource.STARTER_SPELL_IDS:
@@ -207,6 +221,7 @@ func _apply_starter_loadout() -> void:
 
 func _apply_equipped_entries(raw_equipped: Variant) -> void:
 	var equipped_slot: int = 0
+	var seen: Dictionary[StringName, bool] = {}
 	if raw_equipped is Array:
 		for entry: Variant in raw_equipped as Array:
 			if equipped_slot >= MAX_ACTIVE_SLOTS:
@@ -214,7 +229,10 @@ func _apply_equipped_entries(raw_equipped: Variant) -> void:
 			if not (entry is String or entry is StringName):
 				continue
 			var spell_id := StringName(String(entry).strip_edges())
+			if seen.has(spell_id):
+				continue
 			if is_unlocked(spell_id) and equip_spell_to_slot(equipped_slot, spell_id):
+				seen[spell_id] = true
 				equipped_slot += 1
 	if _equipped_by_slot.is_empty():
 		var unlocked_list: Array[StringName] = get_unlocked_ids()

@@ -12,6 +12,7 @@ const VALID_DELIVERY_TYPES: Array[StringName] = [
 	DELIVERY_BEAM,
 ]
 const STARTER_SPELL_IDS: Array[String] = ["firebolt", "frost_shard"]
+const MAX_ACTIVE_SLOTS: int = 2
 
 @export var id: StringName = &""
 @export var display_name: String = ""

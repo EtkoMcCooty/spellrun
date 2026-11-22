@@ -22,6 +22,7 @@ var projectile_parent: Node = null
 
 var _projectile_scene: PackedScene = null
 var _aoe_scene: PackedScene = null
+var _triggered_hit_stop: bool = false
 
 
 static func ensure_input_actions() -> void:
@@ -37,20 +38,21 @@ func _enter_tree() -> void:
 func _ready() -> void:
 	ensure_input_actions()
 	_ensure_spell_book()
-	_connect_events()
 
 
 func _exit_tree() -> void:
 	_disconnect_events()
-	JuiceHelpers.reset_time_scale()
+	if _triggered_hit_stop:
+		_triggered_hit_stop = false
+		JuiceHelpers.reset_time_scale()
 
 
 func _physics_process(delta: float) -> void:
 	_ensure_spell_book().step_cooldowns(delta)
 	if handle_input_actions:
-		if Input.is_action_just_pressed(&"cast_spell_1"):
+		if InputMap.has_action(&"cast_spell_1") and Input.is_action_just_pressed(&"cast_spell_1"):
 			cast_slot(0)
-		if Input.is_action_just_pressed(&"cast_spell_2"):
+		if InputMap.has_action(&"cast_spell_2") and Input.is_action_just_pressed(&"cast_spell_2"):
 			cast_slot(1)
 
 
@@ -76,18 +78,20 @@ func unlock_spell(spell_id: StringName) -> bool:
 
 
 func cast_slot(slot_index: int) -> Node2D:
+	if not is_inside_tree():
+		return null
 	var book: SpellBook = _ensure_spell_book()
+	var packed: PackedScene = _resolve_delivery_scene(slot_index, book)
+	if packed == null:
+		return null
+
 	var cast_result: Dictionary = book.try_start_cast(slot_index, current_stats)
-	if not cast_result.get("ok", false):
-		return null
-
 	var spell: SpellResource = cast_result.get("spell", null) as SpellResource
-	var damage: float = float(cast_result.get("damage", 0.0))
-	if spell == null:
+	if not cast_result.get("ok", false) or spell == null:
 		return null
 
-	var facing: int = get_facing_direction()
-	var delivery_node: Node2D = _instantiate_delivery(spell, facing, damage)
+	var damage: float = float(cast_result.get("damage", 0.0))
+	var delivery_node: Node2D = _instantiate_delivery(packed, spell, get_facing_direction(), damage)
 	if delivery_node == null:
 		return null
 
@@ -99,12 +103,20 @@ func cast_slot(slot_index: int) -> Node2D:
 	return delivery_node
 
 
-func _instantiate_delivery(spell: SpellResource, facing: int, damage: float) -> Node2D:
-	var is_aoe: bool = spell.delivery_type == SpellResource.DELIVERY_AOE
-	var packed: PackedScene = _get_aoe_scene() if is_aoe else _get_projectile_scene()
-	if packed == null:
+func _resolve_delivery_scene(slot_index: int, book: SpellBook) -> PackedScene:
+	if not book.can_cast_slot(slot_index):
 		return null
+	var preview_spell: SpellResource = book.get_equipped_spell(slot_index)
+	if preview_spell == null:
+		return null
+	var is_aoe: bool = preview_spell.delivery_type == SpellResource.DELIVERY_AOE
+	return _get_aoe_scene() if is_aoe else _get_projectile_scene()
 
+
+func _instantiate_delivery(
+	packed: PackedScene, spell: SpellResource, facing: int, damage: float
+) -> Node2D:
+	var is_aoe: bool = spell.delivery_type == SpellResource.DELIVERY_AOE
 	var container: Node = _resolve_spawn_container()
 	var spawn_pos: Vector2 = global_position
 	if not is_aoe:
@@ -113,8 +125,6 @@ func _instantiate_delivery(spell: SpellResource, facing: int, damage: float) -> 
 	var instance: Node2D = packed.instantiate() as Node2D
 	if instance == null:
 		return null
-	container.add_child(instance)
-	instance.global_position = spawn_pos
 
 	if instance is SpellAoeBurst:
 		var burst: SpellAoeBurst = instance as SpellAoeBurst
@@ -124,15 +134,26 @@ func _instantiate_delivery(spell: SpellResource, facing: int, damage: float) -> 
 		var proj: SpellProjectile = instance as SpellProjectile
 		proj.configure(spell, facing, damage, get_parent())
 		proj.target_hit.connect(_on_delivery_target_hit.bind(proj.feedback_tier))
+
+	container.add_child(instance)
+	instance.global_position = spawn_pos
 	return instance
 
 
 func _resolve_spawn_container() -> Node:
 	if is_instance_valid(projectile_parent) and projectile_parent.is_inside_tree():
 		return projectile_parent
-	var parent_node: Node = get_parent()
-	if is_instance_valid(parent_node) and parent_node.is_inside_tree():
-		return parent_node
+	var owner_node: Node = get_parent()
+	if is_instance_valid(owner_node) and owner_node.is_inside_tree():
+		var world_node: Node = owner_node.get_parent()
+		if is_instance_valid(world_node) and world_node.is_inside_tree():
+			return world_node
+	var tree: SceneTree = get_tree() if is_inside_tree() else null
+	if tree != null:
+		if is_instance_valid(tree.current_scene):
+			return tree.current_scene
+		if is_instance_valid(tree.root):
+			return tree.root
 	return self
 
 
@@ -232,10 +253,11 @@ func _on_spell_fused(result_spell: SpellResource, _currency_spent: int) -> void:
 func _on_delivery_target_hit(
 	_target: Node, _damage: float, _world_position: Vector2, feedback_tier: StringName
 ) -> void:
-	if not is_inside_tree() or not enable_hit_stop:
+	if not is_inside_tree() or not enable_hit_stop or Engine.time_scale < 0.99:
 		return
 	if feedback_tier == JuiceHelpers.TIER_MEDIUM or feedback_tier == JuiceHelpers.TIER_LARGE:
 		var profile: Dictionary = JuiceHelpers.get_tier_profile(feedback_tier)
 		var hit_stop: float = float(profile.get("hit_stop_sec", 0.0))
 		if hit_stop > 0.0:
+			_triggered_hit_stop = true
 			JuiceHelpers.trigger_hit_stop(get_tree(), hit_stop, 0.05)
