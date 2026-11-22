@@ -296,6 +296,10 @@ func _on_spell_equipped(slot_index: int, spell: SpellResource) -> void:
 			slots[other_idx] = prev_in_target
 			break
 	slots[slot_index] = spell_id
+	if slots[0].is_empty() and not profile.unlocked_spell_ids.is_empty():
+		var fallback: String = String(profile.unlocked_spell_ids[0]).strip_edges()
+		if not fallback.is_empty() and fallback != spell_id:
+			slots[0] = fallback
 	var updated: Array[String] = []
 	for entry: String in slots:
 		if not entry.is_empty() and not (entry in updated):

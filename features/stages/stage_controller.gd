@@ -18,6 +18,9 @@ var _active_enemies: Array[StageEnemy] = []
 var _active_boss: BossBase = null
 var _enemy_scene: PackedScene = null
 var _boss_scene: PackedScene = null
+var _pending_profile: Dictionary = {}
+var _has_pending_profile: bool = false
+var _bound_viewport: Viewport = null
 
 @onready var player: PlayerMage = get_node_or_null("PlayerMage") as PlayerMage
 @onready var spell_caster: SpellCaster = get_node_or_null("PlayerMage/SpellCaster") as SpellCaster
@@ -45,6 +48,9 @@ func _ready() -> void:
 	_connect_event_bus()
 	_bind_player_and_hud()
 	_sync_top_bar_safe_area()
+	if _has_pending_profile:
+		_has_pending_profile = false
+		_apply_profile_loadout(_pending_profile, false)
 	start_stage()
 
 
@@ -59,17 +65,29 @@ func _exit_tree() -> void:
 
 
 func hydrate_from_profile(profile_dict: Dictionary) -> void:
-	set_currency_balance(int(profile_dict.get("currency", 0)))
+	var normalised: SaveProfile = SaveProfile.from_dictionary(profile_dict)
+	var clean_dict: Dictionary = normalised.to_dictionary()
+	if not is_node_ready():
+		_pending_profile = clean_dict
+		_has_pending_profile = true
+		return
+	_apply_profile_loadout(clean_dict, not stage_finished)
+
+
+func _apply_profile_loadout(clean_dict: Dictionary, reset_player_pose: bool) -> void:
+	set_currency_balance(int(clean_dict.get("currency", 0)))
 	var inv: GearInventory = GearInventory.create_with_defaults(false)
-	inv.apply_save_dictionary(profile_dict)
+	inv.apply_save_dictionary(clean_dict)
 	var stats: MageStats = inv.get_current_stats()
 	if is_instance_valid(player):
 		player.current_stats = stats.clone_deep()
-		if not stage_finished:
+		if reset_player_pose:
 			player.reset_for_stage(player_spawn_pos)
+		else:
+			player.current_health = clampi(player.current_health, 0, stats.max_health)
 	if is_instance_valid(spell_caster):
 		spell_caster.current_stats = stats.clone_deep()
-		spell_caster.apply_save_dictionary(profile_dict)
+		spell_caster.apply_save_dictionary(clean_dict)
 	if is_instance_valid(touch_hud) and is_instance_valid(spell_caster):
 		touch_hud.bind_spell_caster(spell_caster)
 	_update_hud_label()
@@ -116,6 +134,10 @@ func start_stage() -> void:
 		outcome_overlay.visible = false
 	if is_instance_valid(player):
 		player.reset_for_stage(player_spawn_pos)
+	if is_instance_valid(spell_caster):
+		spell_caster.clear_cooldowns()
+	if is_instance_valid(touch_hud):
+		touch_hud.refresh_spell_buttons()
 	_spawn_wave(0)
 	_update_hud_label()
 
@@ -293,12 +315,14 @@ func _emit_victory_events(
 	var bus: Node = _get_event_bus()
 	if bus == null:
 		return
-	var next_bal: int = _known_currency + maxi(total_currency, 0)
+	var safe_earned: int = clampi(total_currency, 0, SaveProfile.MAX_SAFE_JSON_INT)
+	var headroom: int = maxi(SaveProfile.MAX_SAFE_JSON_INT - _known_currency, 0)
+	var next_bal: int = _known_currency + mini(safe_earned, headroom)
 	_known_currency = next_bal
 	if bus.has_signal(&"boss_defeated"):
 		Signal(bus, &"boss_defeated").emit(boss_id, get_stage_id())
 	if bus.has_signal(&"currency_changed"):
-		Signal(bus, &"currency_changed").emit(next_bal, maxi(total_currency, 0))
+		Signal(bus, &"currency_changed").emit(next_bal, safe_earned)
 	if bus.has_signal(&"stage_completed"):
 		Signal(bus, &"stage_completed").emit(get_stage_id(), reward_payload)
 	if bus.has_signal(&"save_requested"):
@@ -312,6 +336,13 @@ func _set_combat_active(active: bool) -> void:
 		spell_caster.set_physics_process(active)
 	if is_instance_valid(actors_layer):
 		actors_layer.process_mode = (
+			Node.PROCESS_MODE_INHERIT if active else Node.PROCESS_MODE_DISABLED
+		)
+	if is_instance_valid(touch_hud):
+		if not active:
+			touch_hud.set_virtual_axis(0.0)
+		touch_hud.visible = active
+		touch_hud.process_mode = (
 			Node.PROCESS_MODE_INHERIT if active else Node.PROCESS_MODE_DISABLED
 		)
 
@@ -336,14 +367,17 @@ func _connect_event_bus() -> void:
 		if not fb_sig.is_connected(_on_feedback_requested):
 			fb_sig.connect(_on_feedback_requested)
 	var vp: Viewport = get_viewport()
-	if vp != null and not vp.size_changed.is_connected(_sync_top_bar_safe_area):
-		vp.size_changed.connect(_sync_top_bar_safe_area)
+	if vp != null:
+		_bound_viewport = vp
+		if not vp.size_changed.is_connected(_sync_top_bar_safe_area):
+			vp.size_changed.connect(_sync_top_bar_safe_area)
 
 
 func _disconnect_event_bus() -> void:
-	var vp: Viewport = get_viewport()
+	var vp: Viewport = _bound_viewport if is_instance_valid(_bound_viewport) else get_viewport()
 	if vp != null and vp.size_changed.is_connected(_sync_top_bar_safe_area):
 		vp.size_changed.disconnect(_sync_top_bar_safe_area)
+	_bound_viewport = null
 	var bus: Node = _get_event_bus()
 	if bus == null:
 		return
@@ -371,37 +405,12 @@ func _on_feedback_requested(tier: StringName, _world_pos: Vector2) -> void:
 
 
 func _sync_top_bar_safe_area() -> void:
-	if not is_instance_valid(top_bar):
-		return
-	var vp: Viewport = get_viewport()
-	if vp == null:
-		return
-	var vp_size := Vector2i(vp.get_visible_rect().size)
-	var win_size: Vector2i = DisplayServer.window_get_size()
-	var left_pad: int = 24
-	var top_pad: int = 16
-	var right_pad: int = 24
-	if win_size.x > 0 and win_size.y > 0 and vp_size.x > 0 and vp_size.y > 0:
-		var win_pos: Vector2i = DisplayServer.window_get_position()
-		var local_clipped: Rect2i = Rect2i(win_pos, win_size).intersection(
-			DisplayServer.get_display_safe_area()
-		)
-		if local_clipped.size.x > 0 and local_clipped.size.y > 0:
-			var local_pos: Vector2i = local_clipped.position - win_pos
-			var sx: float = float(vp_size.x) / float(win_size.x)
-			var sy: float = float(vp_size.y) / float(win_size.y)
-			left_pad = maxi(int(ceilf(float(local_pos.x) * sx)), 24)
-			top_pad = maxi(int(ceilf(float(local_pos.y) * sy)), 16)
-			right_pad = maxi(
-				vp_size.x - int(floorf(float(local_pos.x + local_clipped.size.x) * sx)), 24
-			)
-	top_bar.add_theme_constant_override("margin_left", left_pad)
-	top_bar.add_theme_constant_override("margin_top", top_pad)
-	top_bar.add_theme_constant_override("margin_right", right_pad)
+	SafeAreaHelpers.sync_from_display(top_bar, self, 24, false)
 
 
 func _on_save_loaded(profile: Dictionary) -> void:
-	_known_currency = maxi(int(profile.get("currency", 0)), 0)
+	var normalised: SaveProfile = SaveProfile.from_dictionary(profile)
+	_apply_profile_loadout(normalised.to_dictionary(), false)
 
 
 func _on_currency_changed(new_balance: int, _delta: int) -> void:

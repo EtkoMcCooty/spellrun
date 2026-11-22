@@ -127,13 +127,15 @@ func equip_fused_spell(slot_index: int, spell_id: StringName = &"") -> bool:
 
 
 func apply_save_dictionary(profile_dict: Dictionary) -> void:
+	var normalised: SaveProfile = SaveProfile.from_dictionary(profile_dict)
+	var clean_dict: Dictionary = normalised.to_dictionary()
 	if registry == null:
 		registry = FusionRegistry.create_with_defaults()
 	if spell_book == null:
 		spell_book = SpellBook.create_with_defaults(false)
 	registry.register_spells_into_book(spell_book)
-	spell_book.apply_save_dictionary(profile_dict)
-	currency_balance = maxi(int(profile_dict.get("currency", 0)), 0)
+	spell_book.apply_save_dictionary(clean_dict)
+	currency_balance = normalised.currency
 	_status_message = ""
 	_refresh_ui()
 
@@ -161,7 +163,7 @@ func _emit_fusion_events(fused_spell: SpellResource, spent: int) -> void:
 	if bus.has_signal(&"currency_changed"):
 		Signal(bus, &"currency_changed").emit(currency_balance, -spent)
 	if bus.has_signal(&"spell_fused") and fused_spell != null:
-		Signal(bus, &"spell_fused").emit(fused_spell, spent)
+		Signal(bus, &"spell_fused").emit(fused_spell.clone_deep(), spent)
 	if bus.has_signal(&"save_requested"):
 		Signal(bus, &"save_requested").emit()
 
@@ -353,23 +355,7 @@ func _play_pop_feedback(target: Control) -> void:
 
 
 func _apply_safe_area_margins() -> void:
-	if not is_instance_valid(safe_margin):
-		return
-	var safe_rect: Rect2i = DisplayServer.get_display_safe_area()
-	var win_size: Vector2i = DisplayServer.window_get_size()
-	var left_pad: int = MIN_EDGE_MARGIN
-	var top_pad: int = MIN_EDGE_MARGIN
-	var right_pad: int = MIN_EDGE_MARGIN
-	var bottom_pad: int = MIN_EDGE_MARGIN
-	if win_size.x > 0 and win_size.y > 0 and safe_rect.size.x > 0 and safe_rect.size.y > 0:
-		left_pad = maxi(MIN_EDGE_MARGIN, safe_rect.position.x)
-		top_pad = maxi(MIN_EDGE_MARGIN, safe_rect.position.y)
-		right_pad = maxi(MIN_EDGE_MARGIN, win_size.x - safe_rect.end.x)
-		bottom_pad = maxi(MIN_EDGE_MARGIN, win_size.y - safe_rect.end.y)
-	safe_margin.add_theme_constant_override("margin_left", left_pad)
-	safe_margin.add_theme_constant_override("margin_top", top_pad)
-	safe_margin.add_theme_constant_override("margin_right", right_pad)
-	safe_margin.add_theme_constant_override("margin_bottom", bottom_pad)
+	SafeAreaHelpers.sync_from_display(safe_margin, self, MIN_EDGE_MARGIN, true)
 
 
 func _connect_viewport_resize() -> void:

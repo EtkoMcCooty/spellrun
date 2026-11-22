@@ -8,6 +8,7 @@ const BODY_PATH: String = "SafeMargin/MainLayout/BodyStack/"
 const STAGES_PANEL_PATH: String = BODY_PATH + "StagesPanel/"
 
 var _last_profile: Dictionary = {}
+var _has_initial_profile: bool = false
 var _bound_viewport: Viewport = null
 
 @onready var safe_margin: MarginContainer = get_node("SafeMargin") as MarginContainer
@@ -41,7 +42,7 @@ func _ready() -> void:
 	_connect_events()
 	_sync_display_safe_area()
 	show_tab(&"stages")
-	if _last_profile.is_empty():
+	if not _has_initial_profile:
 		hydrate_from_profile(SaveProfile.create_starter().to_dictionary())
 	else:
 		hydrate_from_profile(_last_profile)
@@ -53,14 +54,14 @@ func _exit_tree() -> void:
 
 
 func hydrate_from_profile(profile_dict: Dictionary) -> void:
-	_last_profile = profile_dict.duplicate(true)
+	var normalised: SaveProfile = SaveProfile.from_dictionary(profile_dict)
+	_last_profile = normalised.to_dictionary()
+	_has_initial_profile = true
 	if not is_node_ready():
 		return
 
 	if is_instance_valid(gear_panel):
-		var inv: GearInventory = GearInventory.create_with_defaults(false)
-		inv.apply_save_dictionary(_last_profile)
-		gear_panel.set_inventory(inv)
+		gear_panel.apply_save_dictionary(_last_profile)
 
 	if is_instance_valid(fusion_panel):
 		fusion_panel.apply_save_dictionary(_last_profile)
@@ -93,48 +94,9 @@ func apply_safe_area_margins(
 		safe_margin if is_instance_valid(safe_margin) else get_node_or_null("SafeMargin")
 		as MarginContainer
 	)
-	if container == null:
-		return
-	if viewport_size.x <= 0 or viewport_size.y <= 0:
-		_set_margins(container, MIN_EDGE_MARGIN, MIN_EDGE_MARGIN, MIN_EDGE_MARGIN, MIN_EDGE_MARGIN)
-		return
-
-	var scaled_safe: Rect2i = safe_rect
-	if window_size.x > 0 and window_size.y > 0 and safe_rect.size.x > 0 and safe_rect.size.y > 0:
-		var scale_x: float = float(viewport_size.x) / float(window_size.x)
-		var scale_y: float = float(viewport_size.y) / float(window_size.y)
-		var vp_pos := Vector2i(
-			int(ceilf(float(safe_rect.position.x) * scale_x)),
-			int(ceilf(float(safe_rect.position.y) * scale_y)),
-		)
-		var vp_end := Vector2i(
-			int(floorf(float(safe_rect.end.x) * scale_x)),
-			int(floorf(float(safe_rect.end.y) * scale_y)),
-		)
-		scaled_safe = Rect2i(
-			vp_pos,
-			Vector2i(maxi(vp_end.x - vp_pos.x, 0), maxi(vp_end.y - vp_pos.y, 0)),
-		)
-
-	var vp_bounds := Rect2i(Vector2i.ZERO, viewport_size)
-	var clipped: Rect2i = vp_bounds.intersection(scaled_safe)
-	if clipped.size.x <= 0 or clipped.size.y <= 0:
-		_set_margins(container, MIN_EDGE_MARGIN, MIN_EDGE_MARGIN, MIN_EDGE_MARGIN, MIN_EDGE_MARGIN)
-		return
-
-	var left_pad: int = mini(
-		maxi(clipped.position.x, MIN_EDGE_MARGIN), maxi(viewport_size.x - 1, 0)
+	SafeAreaHelpers.apply_to_margin_container(
+		container, MIN_EDGE_MARGIN, viewport_size, safe_rect, window_size
 	)
-	var top_pad: int = mini(maxi(clipped.position.y, MIN_EDGE_MARGIN), maxi(viewport_size.y - 1, 0))
-	var right_pad: int = mini(
-		maxi(viewport_size.x - clipped.end.x, MIN_EDGE_MARGIN),
-		maxi(viewport_size.x - left_pad - 1, 0),
-	)
-	var bottom_pad: int = mini(
-		maxi(viewport_size.y - clipped.end.y, MIN_EDGE_MARGIN),
-		maxi(viewport_size.y - top_pad - 1, 0),
-	)
-	_set_margins(container, left_pad, top_pad, right_pad, bottom_pad)
 
 
 func _refresh_header_and_stages() -> void:
@@ -205,28 +167,11 @@ func _sync_display_safe_area() -> void:
 		anchor_bottom = 0.0
 		position = Vector2.ZERO
 		size = Vector2(vp_size)
-	var win_size: Vector2i = DisplayServer.window_get_size()
-	if win_size.x <= 0 or win_size.y <= 0 or vp_size.x <= 0 or vp_size.y <= 0:
-		apply_safe_area_margins(vp_size, Rect2i(Vector2i.ZERO, vp_size))
-		return
-	var win_pos: Vector2i = DisplayServer.window_get_position()
-	var win_rect := Rect2i(win_pos, win_size)
-	var raw_safe: Rect2i = DisplayServer.get_display_safe_area()
-	var local_clipped: Rect2i = win_rect.intersection(raw_safe)
-	if local_clipped.size.x <= 0 or local_clipped.size.y <= 0:
-		apply_safe_area_margins(vp_size, Rect2i(Vector2i.ZERO, vp_size))
-		return
-	var local_safe := Rect2i(local_clipped.position - win_pos, local_clipped.size)
-	apply_safe_area_margins(vp_size, local_safe, win_size)
-
-
-func _set_margins(
-	container: MarginContainer, left_px: int, top_px: int, right_px: int, bottom_px: int
-) -> void:
-	container.add_theme_constant_override("margin_left", left_px)
-	container.add_theme_constant_override("margin_top", top_px)
-	container.add_theme_constant_override("margin_right", right_px)
-	container.add_theme_constant_override("margin_bottom", bottom_px)
+	var container: MarginContainer = (
+		safe_margin if is_instance_valid(safe_margin) else get_node_or_null("SafeMargin")
+		as MarginContainer
+	)
+	SafeAreaHelpers.sync_from_display(container, self, MIN_EDGE_MARGIN, false)
 
 
 func _control_bindings() -> Array[Array]:
@@ -277,6 +222,7 @@ func _connect_events() -> void:
 		[&"save_loaded", _on_save_loaded],
 		[&"currency_changed", _on_currency_changed],
 		[&"gear_equipped", _on_gear_equipped],
+		[&"spell_fused", _on_spell_fused],
 		[&"spell_equipped", _on_spell_equipped],
 		[&"stage_completed", _on_stage_completed],
 	]
@@ -297,6 +243,7 @@ func _disconnect_events() -> void:
 		[&"save_loaded", _on_save_loaded],
 		[&"currency_changed", _on_currency_changed],
 		[&"gear_equipped", _on_gear_equipped],
+		[&"spell_fused", _on_spell_fused],
 		[&"spell_equipped", _on_spell_equipped],
 		[&"stage_completed", _on_stage_completed],
 	]
@@ -333,11 +280,38 @@ func _on_currency_changed(new_balance: int, _delta: int) -> void:
 	_refresh_header_and_stages()
 
 
-func _on_gear_equipped(_slot: int, _item: GearItemResource) -> void:
+func _on_gear_equipped(slot: int, item: GearItemResource) -> void:
+	var eq_map: Dictionary = _last_profile.get("equipped_gear_by_slot", {}) as Dictionary
+	if item == null:
+		eq_map.erase(slot)
+	elif item.is_valid():
+		var gear_id: String = String(item.id).strip_edges()
+		eq_map[slot] = gear_id
+		var owned: Array = _last_profile.get("owned_gear_ids", []) as Array
+		if not (gear_id in owned):
+			owned.append(gear_id)
+	_last_profile["equipped_gear_by_slot"] = eq_map
+	_refresh_header_and_stages()
+
+
+func _on_spell_fused(result_spell: SpellResource, _currency_spent: int) -> void:
+	if result_spell != null and result_spell.is_valid():
+		var spell_id: String = String(result_spell.id).strip_edges()
+		var unlocked: Array = _last_profile.get("unlocked_spell_ids", []) as Array
+		if not spell_id.is_empty() and not (spell_id in unlocked):
+			unlocked.append(spell_id)
+		_last_profile["unlocked_spell_ids"] = unlocked
 	_refresh_header_and_stages()
 
 
 func _on_spell_equipped(_slot_index: int, _spell: SpellResource) -> void:
+	if is_instance_valid(fusion_panel) and fusion_panel.spell_book != null:
+		var equipped_ids: Array[String] = []
+		for idx: int in range(SpellResource.MAX_ACTIVE_SLOTS):
+			var sp: SpellResource = fusion_panel.spell_book.get_equipped_spell(idx)
+			if sp != null:
+				equipped_ids.append(String(sp.id))
+		_last_profile["equipped_spell_ids"] = equipped_ids
 	_refresh_header_and_stages()
 
 

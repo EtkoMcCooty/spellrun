@@ -153,8 +153,10 @@ func test_full_e2e_progression_stage1_to_fusion_reload_stage2() -> bool:
 		fusion_panel.call(&"select_ingredients", &"firebolt", &"frost_shard")
 		var outcome: Dictionary = fusion_panel.call(&"attempt_fusion") as Dictionary
 		assert_true(bool(outcome.get("ok", false)), "Player must afford and fuse steam_burst")
+		var swap_ok: bool = bool(fusion_panel.call(&"equip_fused_spell", 1, &"steam_burst"))
+		assert_true(swap_ok, "Player must be able to equip fused steam_burst to Slot 1")
 		var eq_spell_ok: bool = bool(fusion_panel.call(&"equip_fused_spell", 0, &"steam_burst"))
-		assert_true(eq_spell_ok, "Player must be able to equip fused steam_burst to Slot 0")
+		assert_true(eq_spell_ok, "Player must be able to swap fused steam_burst back to Slot 0")
 
 	await tree.process_frame
 
@@ -231,9 +233,34 @@ func test_full_e2e_progression_stage1_to_fusion_reload_stage2() -> bool:
 				s1_btn.text.contains("Steam Burst"),
 				"TouchHUD Spell1Button must display equipped fused spell name",
 			)
+			hud2.call(&"refresh_spell_buttons")
+			assert_true(
+				s1_btn.text.contains("s"),
+				"TouchHUD Spell1Button must display active cooldown timer after cast",
+			)
 
 	var cleared_s2: bool = await _clear_stage_to_victory(stage2, tree)
 	assert_true(cleared_s2, "Stage 2 must complete after waves and Boss 2 defeat")
+	if hud2 != null:
+		assert_false(
+			bool(hud2.get(&"visible")),
+			"TouchHUD must hide when stage outcome overlay appears",
+		)
+		assert_eq(
+			int(hud2.get(&"process_mode")),
+			Node.PROCESS_MODE_DISABLED,
+			"TouchHUD must disable processing after stage completion",
+		)
+	var actors2: Node = stage2.get_node_or_null("ActorsLayer")
+	var count_before_blocked_cast: int = actors2.get_child_count() if actors2 != null else 0
+	GameEvents.spell_cast_requested.emit(0)
+	await tree.process_frame
+	if actors2 != null:
+		assert_eq(
+			actors2.get_child_count(),
+			count_before_blocked_cast,
+			"Spell casts must be ignored while stage outcome is active",
+		)
 
 	var final_profile: Resource = reloaded_mgr.call(&"get_profile") as Resource
 	if final_profile != null:
@@ -241,16 +268,44 @@ func test_full_e2e_progression_stage1_to_fusion_reload_stage2() -> bool:
 		assert_true("robe_astral" in final_gear, "Boss 2 victory must persist robe_astral")
 		assert_true("hat_archmage" in final_gear, "Boss 2 victory must persist hat_archmage")
 
-	# Verify retry flow cleanly resets stage without wiping saved currency/gear
+	# Verify retry flow cleanly resets stage post-victory and post-defeat without corrupting save
 	var saved_currency_before_retry: int = int(final_profile.get(&"currency"))
 	stage2.call(&"retry_stage")
 	await tree.process_frame
+	assert_false(
+		bool(stage2.call(&"is_outcome_visible")),
+		"retry_stage() must hide outcome overlay",
+	)
+	assert_false(
+		bool(stage2.get(&"stage_finished")),
+		"retry_stage() must clear stage_finished flag",
+	)
+	assert_true(
+		(stage2.call(&"get_active_enemies") as Array).size() > 0,
+		"retry_stage() must respawn Wave 0 enemies",
+	)
 	if p2 != null:
+		assert_eq(
+			int(p2.get(&"current_health")),
+			145,
+			"retry_stage() must restore PlayerMage health to 145",
+		)
 		p2.call(&"apply_damage", 9999.0, &"arcane", Vector2.ZERO)
 		await tree.process_frame
 		assert_true(
 			bool(stage2.call(&"is_outcome_visible")),
 			"Player defeat must show outcome overlay",
+		)
+		stage2.call(&"retry_stage")
+		await tree.process_frame
+		assert_false(
+			bool(stage2.call(&"is_outcome_visible")),
+			"Post-defeat retry_stage() must clear outcome overlay",
+		)
+		assert_eq(
+			int(p2.get(&"current_health")),
+			145,
+			"Post-defeat retry_stage() must restore full PlayerMage health",
 		)
 	var post_defeat_profile: Resource = reloaded_mgr.call(&"get_profile") as Resource
 	assert_eq(
@@ -313,13 +368,39 @@ func test_stage_feedback_camera_shake_and_hud_safe_area_polish() -> bool:
 				"TouchHUD right safe-area margin must respect display cutout",
 			)
 
+	JuiceHelpers.trigger_hit_stop(tree, 0.2, 0.05)
+	assert_true(Engine.time_scale < 0.99, "Active hit-stop lowers Engine.time_scale")
 	stage.queue_free()
 	await tree.process_frame
+	assert_approx(
+		Engine.time_scale,
+		1.0,
+		0.001,
+		"StageController._exit_tree() must restore Engine.time_scale to 1.0",
+	)
 
+	var host_2d := Node2D.new()
+	tree.root.add_child(host_2d)
 	var hub_packed: PackedScene = load(HUB_SCENE_PATH) as PackedScene
-	var hub: Node = hub_packed.instantiate()
-	tree.root.add_child(hub)
+	var hub: Control = hub_packed.instantiate() as Control
+	host_2d.add_child(hub)
 	await tree.process_frame
+	assert_eq(
+		hub.size,
+		tree.root.get_visible_rect().size,
+		"HubScreen mounted under Node2D must fill viewport size",
+	)
+	var gear_panel: Node = hub.get(&"gear_panel") as Node
+	if gear_panel != null:
+		var gear_margin: MarginContainer = (
+			gear_panel.get_node_or_null("SafeMargin") as MarginContainer
+		)
+		if gear_margin != null:
+			assert_eq(
+				gear_margin.get_theme_constant(&"margin_left"),
+				24,
+				"Embedded GearInventoryPanel must use base margin without double safe-area padding",
+			)
 	assert_true(
 		hub.has_method(&"apply_safe_area_margins"),
 		"HubScreen must implement apply_safe_area_margins() for notched Android devices",
@@ -340,6 +421,6 @@ func test_stage_feedback_camera_shake_and_hud_safe_area_polish() -> bool:
 				hub_margin.get_theme_constant(&"margin_left") >= 52,
 				"HubScreen left safe-area margin must respect display cutout",
 			)
-	hub.queue_free()
+	host_2d.queue_free()
 	await tree.process_frame
 	return true

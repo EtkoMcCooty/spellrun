@@ -129,6 +129,7 @@ func reset_for_stage(spawn_pos: Vector2 = Vector2.ZERO) -> void:
 	position = spawn_pos
 	velocity = Vector2.ZERO
 	facing_direction = 1
+	_virtual_axis = 0.0
 	current_state = State.IDLE
 	_dodge_timer_sec = 0.0
 	_dodge_cooldown_timer_sec = 0.0

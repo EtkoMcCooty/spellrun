@@ -165,9 +165,9 @@ func _transition_to(route: Route, stage_id: int, scene_instance: Node) -> Node:
 		return null
 	current_route = route
 	active_stage_id = stage_id
-	container.add_child(scene_instance)
 	if is_instance_valid(save_manager) and scene_instance.has_method(&"hydrate_from_profile"):
 		scene_instance.call(&"hydrate_from_profile", save_manager.get_profile().to_dictionary())
+	container.add_child(scene_instance)
 	return scene_instance
 
 

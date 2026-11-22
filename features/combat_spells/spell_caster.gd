@@ -81,6 +81,14 @@ func apply_save_dictionary(profile: Dictionary) -> void:
 	_ensure_spell_book().apply_save_dictionary(profile)
 
 
+func clear_cooldowns() -> void:
+	_ensure_spell_book().clear_cooldowns()
+
+
+func get_equipped_spell_name(slot_index: int) -> String:
+	return _ensure_spell_book().get_equipped_spell_name(slot_index)
+
+
 func cast_slot(slot_index: int) -> Node2D:
 	if not is_inside_tree():
 		return null
@@ -164,9 +172,7 @@ func _resolve_spawn_container() -> Node:
 func _ensure_spell_book() -> SpellBook:
 	if spell_book == null:
 		spell_book = SpellBook.create_with_defaults(true)
-		var registry: FusionRegistry = FusionRegistry.create_with_defaults()
-		if registry != null:
-			registry.register_spells_into_book(spell_book)
+		spell_book.register_fused_defaults()
 	return spell_book
 
 
@@ -225,7 +231,8 @@ func _disconnect_events() -> void:
 
 
 func _on_spell_cast_requested(slot_index: int) -> void:
-	cast_slot(slot_index)
+	if is_physics_processing():
+		cast_slot(slot_index)
 
 
 func _on_stats_recalculated(stats: MageStats) -> void:
