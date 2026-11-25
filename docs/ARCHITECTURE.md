@@ -2,7 +2,7 @@
 
 > **Project Tier:** Prototype  
 > **Target Ecosystem:** Godot Engine `4.7.2.stable` / GDScript 2.0 (2D, Android-first)  
-> **Last Updated:** 2026-11-22  
+> **Last Updated:** 2026-11-25  
 
 ---
 
@@ -40,12 +40,14 @@ Code is organised by cohesive vertical feature slices under `res://features/<sli
 ```text
 res://
 ├── project.godot                  # Godot 4.7 Mobile config, landscape viewport, strict GDScript warnings
+├── export_presets.cfg             # Android export preset (credentials remain in gitignored .godot/)
 ├── pyproject.toml                 # PEP 621 manifest for uv dev tooling (gdtoolkit==4.5.0)
 ├── uv.lock                        # Deterministic uv lockfile for CI & local dev
 ├── main.tscn                      # Entry scene / stage & hub router
 ├── main.gd                        # Root bootstrapper
 ├── assets/                        # Blender MCP generated sprite sheets, audio, and UI textures
 │   ├── sprites/
+│   ├── tiles/
 │   ├── vfx/
 │   └── audio/
 ├── shared/                        # Cross-slice pure data contracts & global event bus (headless-testable)

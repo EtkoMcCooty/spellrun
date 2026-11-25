@@ -2,7 +2,7 @@
 
 > **Project Tier:** Prototype  
 > **Title:** SpellRun (2D Sidescrolling Mage RPG)  
-> **Last Updated:** 2026-11-21  
+> **Last Updated:** 2026-11-25  
 
 ---
 
@@ -31,37 +31,37 @@
 ### Feature 1: Landscape Touch Controls & Player Mage Movement
 - *As a mobile player, I want responsive landscape touch controls for movement, jumping/dodging, and spell casting so that 2D combat feels crisp and fair.*
 - **Acceptance Criteria:**
-  - [ ] Landscape viewport (`1280x720` baseline with `canvas_items`/`expand` scaling and safe-area respect).
-  - [ ] Left-hand Godot 4.7 `VirtualJoystick` controls horizontal movement; right-hand touch buttons trigger jump, dodge/dash, and active spell slots.
-  - [ ] Tactile game feel (squash/stretch, hit-stop, subtle screen shake, knockback) makes hits and movement responsive.
+  - [x] Landscape viewport (`1280x720` baseline with `canvas_items`/`expand` scaling and safe-area respect).
+  - [x] Left-hand Godot 4.7 `VirtualJoystick` controls horizontal movement; right-hand touch buttons trigger jump, dodge/dash, and active spell slots.
+  - [x] Tactile game feel (squash/stretch, hit-stop, subtle screen shake, knockback) makes hits and movement responsive.
 
 ### Feature 2: Gear Slots & Gear-Driven Stat Calculation
 - *As a player, I want my equipped wand/staff, robe, and hat to determine my mage's stats so that finding new gear meaningfully changes my build.*
 - **Acceptance Criteria:**
-  - [ ] Defined gear slots (at minimum: Weapon/Wand-Staff, Robe, Hat) backed by typed `.tres` gear resources.
-  - [ ] Changing any equipped piece immediately recalculates total `MageStats` (health, spell power, defence, cast speed/cooldown modifier) with zero hardcoded character-level scaling.
-  - [ ] Gear loadout UI allows equipping/swapping owned items and viewing resulting stat deltas.
+  - [x] Defined gear slots (at minimum: Weapon/Wand-Staff, Robe, Hat) backed by typed `.tres` gear resources.
+  - [x] Changing any equipped piece immediately recalculates total `MageStats` (health, spell power, defence, cast speed/cooldown modifier) with zero hardcoded character-level scaling.
+  - [x] Gear loadout UI allows equipping/swapping owned items and viewing resulting stat deltas.
 
 ### Feature 3: Spell Casting & Currency-Driven Spell Fusion
 - *As a player, I want to cast distinct spells and spend currency to fuse spells into new combinations so that I can experiment with elemental synergies.*
 - **Acceptance Criteria:**
-  - [ ] Base spells with distinct elemental tags, cooldowns/costs, and combat behaviours (projectile, AoE, beam/burst).
-  - [ ] Spell fusion table/UI lets the player select eligible spells, preview the resulting fused spell, and spend in-game currency to unlock it.
-  - [ ] Insufficient currency blocks fusion cleanly with clear UI feedback; fused spells can be equipped and cast in stages.
+  - [x] Base spells with distinct elemental tags, cooldowns/costs, and combat behaviours (projectile, AoE, beam/burst).
+  - [x] Spell fusion table/UI lets the player select eligible spells, preview the resulting fused spell, and spend in-game currency to unlock it.
+  - [x] Insufficient currency blocks fusion cleanly with clear UI feedback; fused spells can be equipped and cast in stages.
 
 ### Feature 4: Two Sidescrolling Stages & Escalating Bosses
 - *As a player, I want to battle through 2 distinct 2D stages culminating in escalating boss fights so that I can test my gear and fused spells.*
 - **Acceptance Criteria:**
-  - [ ] Stage 1 features enemy waves/encounters and Boss 1 with telegraphed attack patterns.
-  - [ ] Stage 2 unlocks after Stage 1 completion (or selectable progression) with increased difficulty and Boss 2 featuring multi-phase or escalated attack patterns.
-  - [ ] Defeating enemies and bosses awards currency and gear drops; player defeat cleanly offers retry without corrupting save data.
+  - [x] Stage 1 features enemy waves/encounters and Boss 1 with telegraphed attack patterns.
+  - [x] Stage 2 unlocks after Stage 1 completion (or selectable progression) with increased difficulty and Boss 2 featuring multi-phase or escalated attack patterns.
+  - [x] Defeating enemies and bosses awards currency and gear drops; player defeat cleanly offers retry without corrupting save data.
 
 ### Feature 5: Offline Local Persistence
 - *As a mobile player, I want my gear, currency, fused spells, and cleared stages saved automatically offline so that I never lose progress between sessions.*
 - **Acceptance Criteria:**
-  - [ ] Save data writes exclusively to `user://` (never `res://`) using versioned JSON or Godot `ResourceSaver`/`ConfigFile`.
-  - [ ] Loading restores owned gear, equipped slots, currency, unlocked/fused spells, and stage unlock state across app restarts.
-  - [ ] Missing or corrupt save files fall back gracefully to a fresh starter profile without crashing.
+  - [x] Save data writes exclusively to `user://` (never `res://`) using versioned JSON or Godot `ResourceSaver`/`ConfigFile`.
+  - [x] Loading restores owned gear, equipped slots, currency, unlocked/fused spells, and stage unlock state across app restarts.
+  - [x] Missing or corrupt save files fall back gracefully to a fresh starter profile without crashing.
 
 ---
 
