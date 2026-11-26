@@ -1,0 +1,264 @@
+name: CD (Android Release)
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "SemVer release tag to build and publish (e.g. v1.0.0)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-release:
+    name: Verify & Export Signed Android APK (Godot 4.7.2)
+    runs-on: ubuntu-26.04
+    outputs:
+      release_tag: ${{ steps.release_info.outputs.tag }}
+
+    steps:
+      - name: Resolve release tag
+        id: release_info
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ inputs.tag }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          if [ -z "$TAG" ]; then
+            echo "Error: A SemVer tag (e.g. v1.0.0) is required for release packaging."
+            exit 1
+          fi
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "Error: Tag '$TAG' does not match SemVer pattern vX.Y.Z."
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout release revision
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.release_info.outputs.tag }}
+
+      - name: Set up uv and Python 3.15
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+          python-version: "3.15"
+
+      - name: Install Python 3.15 and dev dependencies
+        run: |
+          uv python install 3.15
+          uv sync --locked --dev
+
+      - name: Lint and format check GDScript
+        shell: bash
+        run: |
+          shopt -s globstar nullglob
+          files=(main.gd features/**/*.gd shared/**/*.gd tests/**/*.gd)
+          if [ ${#files[@]} -gt 0 ]; then
+            uv run gdlint "${files[@]}"
+            uv run gdformat --check "${files[@]}"
+          fi
+
+      - name: Set up Java 17 (Android export baseline)
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Godot 4.7.2 with Android export templates
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+          include-templates: true
+
+      - name: Import Godot project
+        run: godot --headless --path . --import
+
+      - name: Verify project scene and resource integrity
+        run: uv run python .agents/skills/godot/godot-nodes-scenes/scripts/check_godot_project.py . --json
+
+      - name: Run headless SceneTree tests
+        timeout-minutes: 5
+        shell: bash
+        run: |
+          godot --headless --path . --script res://tests/test_runner.gd > test.log 2>&1
+          cat test.log
+          if grep -nE "^ *(SCRIPT ERROR|ERROR):" test.log; then
+            echo "Godot logged script or runtime errors during tests."
+            exit 1
+          fi
+
+      - name: Smoke-boot main scene
+        timeout-minutes: 3
+        shell: bash
+        run: |
+          godot --headless --path . --quit-after 60 > boot.log 2>&1
+          cat boot.log
+          if grep -nE "^ *(SCRIPT ERROR|ERROR):" boot.log; then
+            echo "Godot logged script or runtime errors during smoke boot."
+            exit 1
+          fi
+
+      - name: Configure ephemeral Android signing keystore
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_USER: ${{ secrets.ANDROID_KEYSTORE_USER }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "${ANDROID_KEYSTORE_BASE64}" ] || [ -z "${ANDROID_KEYSTORE_USER}" ] || [ -z "${ANDROID_KEYSTORE_PASSWORD}" ]; then
+            echo "Error: Missing Android signing secrets (ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_USER, ANDROID_KEYSTORE_PASSWORD)."
+            exit 1
+          fi
+          KEYSTORE_PATH="${RUNNER_TEMP}/spellrun-release.keystore"
+          printf '%s' "${ANDROID_KEYSTORE_BASE64}" | base64 --decode > "${KEYSTORE_PATH}"
+          mkdir -p .godot
+          {
+            echo "[preset.0.options]"
+            echo ""
+            printf 'keystore/release="%s"\n' "${KEYSTORE_PATH}"
+            printf 'keystore/release_user="%s"\n' "${ANDROID_KEYSTORE_USER}"
+            printf 'keystore/release_password="%s"\n' "${ANDROID_KEYSTORE_PASSWORD}"
+          } > .godot/export_credentials.cfg
+
+      - name: Export signed Android release APK & checksum
+        shell: bash
+        run: |
+          RELEASE_TAG="${{ steps.release_info.outputs.tag }}"
+          mkdir -p build/android
+          godot --headless --path . --export-release "Android" "build/android/spellrun-${RELEASE_TAG}.apk"
+          if [ ! -f "build/android/spellrun-${RELEASE_TAG}.apk" ]; then
+            echo "Error: Expected APK build/android/spellrun-${RELEASE_TAG}.apk was not produced."
+            exit 1
+          fi
+          (cd build/android && sha256sum "spellrun-${RELEASE_TAG}.apk" > "spellrun-${RELEASE_TAG}.apk.sha256")
+
+      - name: Clean up ephemeral signing credentials
+        if: always()
+        shell: bash
+        run: |
+          rm -f "${RUNNER_TEMP}/spellrun-release.keystore"
+          rm -f .godot/export_credentials.cfg
+
+      - name: Upload signed APK & checksum artefact
+        uses: actions/upload-artifact@v7
+        with:
+          name: spellrun-android-release
+          path: |
+            build/android/spellrun-${{ steps.release_info.outputs.tag }}.apk
+            build/android/spellrun-${{ steps.release_info.outputs.tag }}.apk.sha256
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    needs: build-release
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout full Git history for changelog
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.build-release.outputs.release_tag }}
+          fetch-depth: 0
+
+      - name: Download release artefacts
+        uses: actions/download-artifact@v8
+        with:
+          name: spellrun-android-release
+          path: release-assets
+
+      - name: Generate Changelog & Release Notes
+        id: changelog
+        shell: bash
+        run: |
+          TAG="${{ needs.build-release.outputs.release_tag }}"
+          CLEAN_TAG="${TAG#v}"
+          NOTES=""
+
+          # Tier 1: Extract matching version section from CHANGELOG.md
+          if [ -f CHANGELOG.md ]; then
+            NOTES=$(awk -v tag="$TAG" -v ctag="$CLEAN_TAG" '
+              index($0, "## [" tag "]") == 1 || index($0, "## [" ctag "]") == 1 { flag=1; next }
+              flag && /^## \[/ { flag=0 }
+              flag { print }
+            ' CHANGELOG.md | sed -e '/^[[:space:]]*$/d')
+          fi
+
+          # Tier 2: Fallback to ## [Unreleased] section in CHANGELOG.md
+          if [ -z "$NOTES" ] && [ -f CHANGELOG.md ]; then
+            UNRELEASED_NOTES=$(awk '
+              /^## \[Unreleased\]/ { flag=1; next }
+              flag && /^## \[/ { flag=0 }
+              flag { print }
+            ' CHANGELOG.md | sed -e '/^[[:space:]]*$/d' | grep -v 'Upcoming features and improvements' || true)
+            if [ -n "$UNRELEASED_NOTES" ]; then
+              NOTES="$UNRELEASED_NOTES"
+            fi
+          fi
+
+          # Tier 3: Fallback to sanitised git commits between tags (preserving hotfix:)
+          if [ -z "$NOTES" ]; then
+            TARGET_REF="$TAG"
+            if ! git rev-parse --verify "${TARGET_REF}" >/dev/null 2>&1; then
+              TARGET_REF="HEAD"
+            fi
+            PREV_TAG=$(git describe --tags --abbrev=0 "${TARGET_REF}^" 2>/dev/null || echo "")
+            if [ -n "$PREV_TAG" ]; then
+              RAW_COMMITS=$(git log "${PREV_TAG}..${TARGET_REF}" --pretty=format:"%s" --no-merges)
+            else
+              RAW_COMMITS=$(git log -n 20 "${TARGET_REF}" --pretty=format:"%s" --no-merges)
+            fi
+
+            NOTES=$(echo "$RAW_COMMITS" | while IFS= read -r line; do
+              [ -z "$line" ] && continue
+              if echo "$line" | grep -qiE '^(chore|ci|docs|test|style|Merge)\b'; then
+                continue
+              fi
+              if echo "$line" | grep -qiE '^(hotfix|fix\([^)]*hotfix[^)]*\))'; then
+                cleaned=$(echo "$line" | sed -E 's/^(hotfix|fix\([^)]*hotfix[^)]*\)):\s*//I' | sed -E 's/\s*\([#0-9, ]+\)$//')
+                echo "- hotfix: $cleaned"
+              elif echo "$line" | grep -qiE '^(feat|fix|perf|refactor)\([^)]*\):'; then
+                cleaned=$(echo "$line" | sed -E 's/^(feat|fix|perf|refactor)\([^)]*\):\s*//I' | sed -E 's/\s*\([#0-9, ]+\)$//')
+                first="$(echo "${cleaned:0:1}" | tr '[:lower:]' '[:upper:]')"
+                rest="${cleaned:1}"
+                echo "- ${first}${rest}"
+              else
+                echo "- $line"
+              fi
+            done)
+          fi
+
+          if [ -z "$NOTES" ]; then
+            NOTES="- General improvements and bug fixes."
+          fi
+
+          {
+            echo "notes<<__CHANGELOG_EOF__"
+            echo "### What's New"
+            echo "$NOTES"
+            echo "__CHANGELOG_EOF__"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ needs.build-release.outputs.release_tag }}
+          name: ${{ needs.build-release.outputs.release_tag }}
+          body: ${{ steps.changelog.outputs.notes }}
+          files: release-assets/*

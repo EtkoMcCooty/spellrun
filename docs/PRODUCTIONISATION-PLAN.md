@@ -54,7 +54,7 @@
 
 ### 3.1 Security & Access Control
 - [x] Verify zero secrets, passwords, or local machine paths exist in `export_presets.cfg` or `project.godot`.
-- [ ] Keep `.godot/export_credentials.cfg`, `*.keystore`, and `*.jks` strictly gitignored; construct `.godot/export_credentials.cfg` ephemerally in `.github/workflows/cd.yml` from repository secrets and clean it up after export.
+- [x] Keep `.godot/export_credentials.cfg`, `*.keystore`, and `*.jks` strictly gitignored; construct `.godot/export_credentials.cfg` ephemerally in `.github/workflows/cd.yml` from repository secrets and clean it up after export.
 - [x] Enforce strict `user://`-only save path validation (`SaveManager.is_valid_user_path()`), rejecting `res://`, directory traversal (`..`), and control characters across primary, `.tmp`, and `.bak` files.
 - [ ] Audit `pyproject.toml` / `uv.lock` and project tooling for zero critical/high vulnerabilities or deprecated dependencies (`latest-deps`).
 
@@ -105,9 +105,9 @@
 - [x] Commit: `test(productionise): expand unit, integration, and e2e test coverage`
 
 ### Slice C: Continuous Delivery Provisioning (`sdlc-cd`)
-- [ ] Audit `.github/workflows/ci.yml` (`sdlc-ci`) against `docs/RESEARCH.md` tokens and ensure release-asset/test coverage runs cleanly.
-- [ ] Invoke `sdlc-cd` to generate `.github/workflows/cd.yml` triggered on `v*` tags: verifies lint/tests, installs Godot `4.7.2` + export templates + OpenJDK `17`, reconstructs ephemeral `.godot/export_credentials.cfg` from GitHub Secrets (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_USER`, `ANDROID_KEYSTORE_PASSWORD`), builds signed `build/android/spellrun.apk` + `.sha256`, extracts release notes from `CHANGELOG.md`, and publishes GitHub Release via `softprops/action-gh-release@v3`.
-- [ ] Commit: `ci(productionise): provision continuous delivery pipeline via sdlc-cd`
+- [x] Audit `.github/workflows/ci.yml` (`sdlc-ci`) against `docs/RESEARCH.md` tokens and ensure release-asset/test coverage runs cleanly.
+- [x] Invoke `sdlc-cd` to generate `.github/workflows/cd.yml` triggered on `v*` tags: verifies lint/tests, installs Godot `4.7.2` + export templates + OpenJDK `17`, reconstructs ephemeral `.godot/export_credentials.cfg` from GitHub Secrets (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_USER`, `ANDROID_KEYSTORE_PASSWORD`), builds signed `build/android/spellrun.apk` + `.sha256`, extracts release notes from `CHANGELOG.md`, and publishes GitHub Release via `softprops/action-gh-release@v3`.
+- [x] Commit: `ci(productionise): provision continuous delivery pipeline via sdlc-cd`
 
 ### Slice D: Deep Review & Dependency Hygiene (`sdlc-code-review --deep` & `latest-deps`)
 - [ ] Run `latest-deps` check (`uv` dependencies, `gdtoolkit`, Godot `4.7.2` strict warning flags, zero deprecation warnings, zero static errors).
