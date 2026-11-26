@@ -1,8 +1,8 @@
 # Project Brainstorm & Discovery
 
 > **Status:** Discovery Completed  
-> **Project Tier:** Prototype  
-> **Last Updated:** 2026-11-21  
+> **Project Tier:** Production (upgraded from Prototype via ADR-0004)  
+> **Last Updated:** 2026-11-26  
 
 ---
 

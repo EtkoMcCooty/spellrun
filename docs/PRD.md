@@ -1,8 +1,8 @@
 # Product Requirements Document (`docs/PRD.md`)
 
-> **Project Tier:** Prototype  
+> **Project Tier:** Production  
 > **Title:** SpellRun (2D Sidescrolling Mage RPG)  
-> **Last Updated:** 2026-11-25  
+> **Last Updated:** 2026-11-26  
 
 ---
 
@@ -65,16 +65,60 @@
 
 ---
 
-## 4. Essential Constraints & Out-of-Scope
+## 4. Production Non-Functional Requirements & Gherkin Acceptance Criteria
+
+### NFR-1: Save Migration & Backup Resilience (`v1 -> v2` + `.bak`)
+- **Requirement:** Legacy `v1` saves must migrate seamlessly to `v2` (`saved_at_unix` metadata added), primary overwrites must rotate the prior valid save to `user://save_data.json.bak`, and corrupted or future-version primary files must recover automatically from `.bak` before falling back to starter defaults.
+- **Gherkin Acceptance Criteria:**
+  ```gherkin
+  Feature: Offline Save Resilience and Forward Schema Migration
+    Scenario: Legacy v1 save migrates seamlessly to v2
+      Given a valid v1 JSON save file exists at "user://save_data.json" without "saved_at_unix"
+      When SaveManager loads the profile on startup and saves progression
+      Then the loaded profile preserves currency, owned gear, equipped gear, spells, and highest unlocked stage
+      And the persisted JSON updates to schema version 2 with a positive "saved_at_unix" timestamp
+
+    Scenario: Corrupted primary save recovers from rolling .bak backup
+      Given a valid previous save exists at "user://save_data.json.bak"
+      And the primary file "user://save_data.json" contains invalid JSON or an unsupported future version
+      When SaveManager runs load_profile or load_or_init_profile
+      Then the player's last-known-good progression is restored from ".bak" without crashing
+      And subsequent saves never overwrite a valid ".bak" with corrupted primary bytes
+  ```
+
+### NFR-2: Zero-Secret Signing & Continuous Delivery Hygiene
+- **Requirement:** Versioned export configuration (`export_presets.cfg`, `project.godot`) must contain zero keystore secrets, passwords, or machine-local paths; CI/CD signing credentials must be injected ephemerally at release time and cleaned up unconditionally.
+- **Gherkin Acceptance Criteria:**
+  ```gherkin
+  Feature: Zero-Secret Android Release Signing
+    Scenario: Repository export configuration stays secret-free
+      When release asset tests inspect "res://export_presets.cfg"
+      Then preset "Android" targets "build/android/spellrun.apk" with package "com.emccooty.spellrun"
+      And zero keystore credentials, passwords, or ".keystore"/".jks" paths appear in tracked files
+
+    Scenario: Tag-driven CD workflow signs and publishes APK releases
+      Given GitHub Actions secrets ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_USER, and ANDROID_KEYSTORE_PASSWORD are configured
+      When a SemVer tag matching "v*.*.*" is pushed to origin
+      Then ".github/workflows/cd.yml" runs lint, integrity, test, and smoke-boot gates before signing
+      And ephemeral ".godot/export_credentials.cfg" and temp keystores are deleted regardless of export outcome
+      And the signed APK and SHA-256 checksum are published to a GitHub Release with curated CHANGELOG notes
+  ```
+
+### NFR-3: Android Release Branding & Performance Gate
+- **Requirement:** Ship custom Android branding (`192x192` launcher icon, `432x432` adaptive foreground/background/monochrome icons, `512x512` boot splash) wired into `export_presets.cfg` and `project.godot`, with 100% passing automated tests (`1,065/1,065`) and clean `--quit-after 60` headless boot.
+
+---
+
+## 5. Essential Constraints, Scope & Evolution Path
 
 - **Technical Constraints:**
   - Godot Engine `4.7.2.stable` (GDScript 2.0, Mobile renderer), 60 FPS target on mid-range Android devices.
-  - Android-first `.apk` export using OpenJDK 17 and API 36 baseline; direct `.apk` sideloading for physical testing.
+  - Android-first `.apk` export using OpenJDK 17 and API 36 baseline; automated signed GitHub Releases (`.github/workflows/cd.yml`) + direct `.apk` sideloading.
   - 100% offline-first; zero network dependencies or PII collection.
-  - Visual 2D assets authored/rendered via `blender` MCP; scenes authored/validated via `godot` MCP.
-- **Out-of-Scope for Prototype (v1):**
+  - Visual 2D assets authored/rendered via `blender` MCP (plus verified deterministic icon generation); scenes authored/validated via `godot` MCP.
+- **Deferred Future Scope (`v2+`):**
   - Cloud saves, user accounts, or cross-device synchronisation.
-  - Additional stages/biomes beyond the 2 prototype stages.
+  - Additional stages/biomes beyond the initial 2 stages.
   - Multiplayer / co-op modes.
-  - iOS build, store publishing, analytics, or monetisation.
-- **Production Upgrade Path:** When ready to harden for public store release, upgrade from `Prototype` to `Production` tier via `sdlc-evolve productionise` (adding full Gherkin specs, strict CI release signing via `sdlc-cd`, and crash/telemetry hardening).
+  - Google Play Store `.aab` publishing (clean future extension via a second Gradle `.aab` export preset once Play Console onboarding is ready), iOS builds, analytics, or monetisation.
+- **Tier Status:** Graduated from `Prototype` to `Production` via [ADR-0004](adr/0004-productionise-tier-upgrade.md) (`sdlc-evolve productionise`), enforcing Gherkin NFR acceptance criteria, expanded save/asset test gates, and automated signed-APK Continuous Delivery (`sdlc-cd`).

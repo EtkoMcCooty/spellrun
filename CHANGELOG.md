@@ -4,6 +4,8 @@ All notable user-facing changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- Added automatic save backup recovery to protect player progress if a save file is damaged, seamless upgrades for older save files, and custom SpellRun Android app icons and launch splash screen.
+
 - Connected the full game loop through a new Sanctuary Hub with stage selection, Stage 2 unlocking after defeating the Stage 1 boss, integrated Gear Loadout and Spell Fusion tabs, live equipped spell names and cooldown timers on touch buttons, screen-shake feedback during combat, and automatic saving of equipped spells across restarts.
 
 - Added two playable sidescrolling stages (Mossbound Ruins and Obsidian Spire) with enemy waves, custom terrain tiles and creature sprites, escalating boss battles (Stone Warden and multi-phase Archon Sovereign), stage victory currency and gear drops, and clean retry or hub return on defeat.

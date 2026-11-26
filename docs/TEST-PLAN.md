@@ -1,8 +1,8 @@
 # Master Test Plan & Quality Strategy
 
-> **Project:** SpellRun (`Prototype` Tier)  
+> **Project:** SpellRun (`Production` Tier)  
 > **Test Framework:** Godot `4.7.2` Built-in Headless `SceneTree` Runner (`tests/test_runner.gd` + `TestSuite`)  
-> **Last Updated:** 2026-11-21  
+> **Last Updated:** 2026-11-26  
 
 ---
 
@@ -22,10 +22,10 @@ This project follows **Test-Driven Development (TDD)** within **Vertical Slice A
 
 | Level | Scope | Mocking Policy | Target Coverage |
 | :--- | :--- | :--- | :--- |
-| **Unit Tests** (`tests/unit/`) | Pure RPG maths (`MageStats` gear derivation, `FusionRecipe` lookup, currency validation), serialisers, and `Resource` contracts. | Pure in-memory `Resource` / `RefCounted` objects; clone shared `.tres` templates with `duplicate_deep(Resource.DEEP_DUPLICATE_ALL)`. | 85%+ on domain logic |
+| **Unit Tests** (`tests/unit/`) | Pure RPG maths (`MageStats` gear derivation, `FusionRecipe` lookup, currency validation), serialisers, `Resource` contracts, and release asset/preset hygiene (`test_release_assets.gd`). | Pure in-memory `Resource` / `RefCounted` objects; clone shared `.tres` templates with `duplicate_deep(Resource.DEEP_DUPLICATE_ALL)`. | 100% pass rate (822 unit assertions across 8 suites) |
 | **Component & Scene Tests** (`tests/unit/` & `tests/integration/`) | Touch HUD controls, gear/fusion UI state transitions, `CharacterBody2D` / animation / signal contracts in headless scenes. | Inject mock `Resource` fixtures and `GameEvents` signal listeners; free instantiated nodes (`queue_free()`) before exit. | Core interactive flows |
-| **Integration Tests** (`tests/integration/`) | Vertical slice workflows (Stage rewards -> Save system `user://` -> Gear equip -> Spell fusion -> Stat update). | Isolated temporary save file paths under `user://` cleaned up after each test; zero network calls (offline-first). | Critical vertical slices |
-| **E2E Smoke Tests** (`tests/smoke/`) | Cross-slice progression smoke run (Stage 1 -> Boss 1 -> Gear/Fusion -> Save/Load -> Stage 2) and `--quit-after` boot check. | Real project scenes and starter fixtures; log scanned for `SCRIPT ERROR` / `ERROR:`. | Critical paths only |
+| **Integration Tests** (`tests/integration/`) | Vertical slice workflows (`test_save_system.gd`: `user://` atomic writes, `v1 -> v2` migration, rolling `.bak` corruption recovery, future-version rejection, `.tmp`/`.bak` cleanup, and `GameEvents` round-trips). | Isolated temporary save file paths under `user://` cleaned up after each test; zero network calls (offline-first). | 100% pass rate (171 assertions in `test_save_system.gd`) |
+| **E2E Smoke Tests** (`tests/smoke/`) | Cross-slice progression smoke run (Stage 1 -> Boss 1 -> Gear/Fusion -> Save/Load -> Stage 2) and `--quit-after 60` boot check. | Real project scenes and starter fixtures; log scanned for `SCRIPT ERROR` / `ERROR:`. | 100% pass rate (72 assertions + clean `--quit-after 60` boot) |
 
 ---
 

@@ -1,7 +1,7 @@
 # Project Roadmap & Execution Ledger (Vertical Slice Architecture)
 
 > **Overall Progress:** 8 / 8 tasks completed (100%)  
-> **Last Updated:** 2026-11-22  
+> **Last Updated:** 2026-11-26  
 
 ---
 
@@ -13,7 +13,7 @@
 
 ---
 
-## 🗺️ Milestone Schedule (`Prototype` Tier)
+## 🗺️ Milestone Schedule (`Production` Tier)
 
 ### Milestone 1: Core App Shell, Shared Contracts & Offline Save Slice
 Establish the shared pure-data RPG contracts, game-feel helpers, offline `user://` persistence, and playable landscape touch-controlled mage movement shell.
