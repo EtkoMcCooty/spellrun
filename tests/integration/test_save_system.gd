@@ -480,3 +480,232 @@ func test_main_scene_mounts_and_hydrates_save_manager() -> bool:
 	main_node.queue_free()
 	await tree.process_frame
 	return true
+
+
+func test_v1_save_migrates_seamlessly_to_v2() -> bool:
+	var path: String = "user://test_save_v1_migrate.json"
+	var mgr := SaveManager.new(path)
+	mgr.delete_save()
+
+	var v1_payload: String = (
+		JSON
+		. stringify(
+			{
+				"version": 1,
+				"currency": 310,
+				"owned_gear_ids": ["wand_apprentice", "wand_storm", "robe_initiate", "hat_novice"],
+				"equipped_gear_by_slot":
+				{
+					"0": "wand_storm",
+					"1": "robe_initiate",
+					"2": "hat_novice",
+				},
+				"unlocked_spell_ids": ["firebolt", "frost_shard", "steam_burst"],
+				"equipped_spell_ids": ["steam_burst", "firebolt"],
+				"highest_unlocked_stage": 2,
+			}
+		)
+	)
+	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	assert_not_null(file, "opened temp v1 save file")
+	if file != null:
+		file.store_string(v1_payload)
+		file.close()
+
+	var migrated: SaveProfile = mgr.load_profile("", false)
+	assert_eq(migrated.version, SaveProfile.SCHEMA_VERSION, "v1 save upgrades to schema v2")
+	assert_eq(migrated.saved_at_unix, 0, "legacy v1 save without timestamp defaults to 0")
+	assert_eq(migrated.currency, 310, "v1 currency preserved after migration")
+	assert_eq(migrated.highest_unlocked_stage, 2, "v1 stage unlock preserved after migration")
+	assert_true(migrated.owned_gear_ids.has("wand_storm"), "v1 owned gear preserved")
+	assert_eq(
+		migrated.equipped_gear_by_slot.get(int(GearItemResource.GearSlot.WEAPON), ""),
+		"wand_storm",
+		"v1 equipped weapon preserved",
+	)
+	assert_true(migrated.unlocked_spell_ids.has("steam_burst"), "v1 fused spell preserved")
+	assert_eq(
+		migrated.equipped_spell_ids,
+		["steam_burst", "firebolt"],
+		"v1 equipped spells preserved",
+	)
+
+	assert_eq(mgr.save_profile(migrated), OK, "saving migrated v2 profile succeeds")
+	var saved_text: String = FileAccess.get_file_as_string(path)
+	var parsed: Variant = JSON.parse_string(saved_text)
+	assert_true(parsed is Dictionary, "re-saved migrated JSON parses as Dictionary")
+	if parsed is Dictionary:
+		var parsed_dict: Dictionary = parsed
+		assert_eq(int(parsed_dict.get("version", -1)), 2, "re-saved JSON persists version 2")
+		assert_true(
+			int(parsed_dict.get("saved_at_unix", 0)) > 0,
+			"re-saved JSON stamps positive saved_at_unix",
+		)
+
+	var reloaded: SaveProfile = mgr.load_profile("", false)
+	assert_true(reloaded.saved_at_unix > 0, "reloaded v2 save preserves saved_at_unix")
+	assert_eq(reloaded.currency, 310, "reloaded v2 save keeps migrated currency")
+
+	mgr.delete_save()
+	mgr.free()
+	return true
+
+
+func test_future_schema_version_rejected() -> bool:
+	var path: String = "user://test_save_future_ver.json"
+	var mgr := SaveManager.new(path)
+	mgr.delete_save()
+
+	for future_ver: int in [3, 99]:
+		var from_dict: SaveProfile = SaveProfile.from_dictionary(
+			{"version": future_ver, "currency": 777, "highest_unlocked_stage": 2}
+		)
+		assert_eq(
+			from_dict.version,
+			SaveProfile.SCHEMA_VERSION,
+			"from_dictionary recovers latest schema for future version %d" % future_ver,
+		)
+		assert_eq(
+			from_dict.currency,
+			0,
+			"from_dictionary rejects future version %d payload" % future_ver,
+		)
+
+		var bad_profile := SaveProfile.create_starter()
+		bad_profile.version = future_ver
+		assert_eq(
+			mgr.save_profile(bad_profile),
+			ERR_INVALID_DATA,
+			"save_profile rejects future schema version %d" % future_ver,
+		)
+		assert_false(
+			FileAccess.file_exists(path),
+			"rejected future version %d writes no file" % future_ver,
+		)
+
+	var inv := GearInventory.create_with_defaults()
+	inv.apply_save_dictionary({"version": 2, "owned_gear_ids": ["wand_apprentice", "wand_storm"]})
+	assert_true(inv.is_owned(&"wand_storm"), "GearInventory accepts schema version 2")
+	inv.apply_save_dictionary({"version": 3, "owned_gear_ids": ["wand_apprentice", "wand_storm"]})
+	assert_false(inv.is_owned(&"wand_storm"), "GearInventory rejects future schema version 3")
+
+	var book := SpellBook.create_with_defaults()
+	book.apply_save_dictionary({"version": 2, "unlocked_spell_ids": ["firebolt", "storm_lance"]})
+	assert_true(book.is_unlocked(&"storm_lance"), "SpellBook accepts schema version 2")
+	book.apply_save_dictionary({"version": 3, "unlocked_spell_ids": ["firebolt", "storm_lance"]})
+	assert_false(book.is_unlocked(&"storm_lance"), "SpellBook rejects future schema version 3")
+
+	mgr.delete_save()
+	mgr.free()
+	return true
+
+
+func test_backup_created_and_recovers_corrupt_primary() -> bool:
+	var path: String = "user://test_save_bak_recover.json"
+	var bak_path: String = SaveManager.get_backup_path(path)
+	var mgr := SaveManager.new(path)
+	mgr.delete_save()
+
+	var profile_a := SaveProfile.create_starter()
+	profile_a.currency = 240
+	profile_a.highest_unlocked_stage = 2
+	profile_a.unlocked_spell_ids = ["firebolt", "frost_shard", "steam_burst"]
+	assert_eq(mgr.save_profile(profile_a), OK, "initial profile A save succeeds")
+	assert_false(
+		FileAccess.file_exists(bak_path), "first save does not create .bak before overwrite"
+	)
+
+	var profile_b := SaveProfile.create_starter()
+	profile_b.currency = 500
+	profile_b.highest_unlocked_stage = 3
+	assert_eq(mgr.save_profile(profile_b), OK, "second save succeeds and rotates backup")
+	assert_true(FileAccess.file_exists(bak_path), ".bak exists after second save")
+
+	var corrupt_file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	assert_not_null(corrupt_file, "opened primary save to simulate corruption")
+	if corrupt_file != null:
+		corrupt_file.store_string("{broken")
+		corrupt_file.close()
+
+	# Saving while primary is corrupt must NOT clobber the valid .bak with corrupt bytes.
+	var reader := SaveManager.new(path)
+	var recovered: SaveProfile = reader.load_profile("", false)
+	assert_eq(recovered.version, SaveProfile.SCHEMA_VERSION, "recovered backup has current schema")
+	assert_eq(recovered.currency, 240, "corrupt primary recovers currency from .bak")
+	assert_eq(recovered.highest_unlocked_stage, 2, "corrupt primary recovers stage from .bak")
+	assert_true(
+		recovered.unlocked_spell_ids.has("steam_burst"),
+		"corrupt primary recovers unlocked spells from .bak",
+	)
+
+	# Verify saving over a corrupt primary preserves valid .bak instead of clobbering it.
+	var profile_c := SaveProfile.create_starter()
+	profile_c.currency = 888
+	assert_eq(mgr.save_profile(profile_c), OK, "saving profile C over corrupt primary succeeds")
+	var bak_text: String = FileAccess.get_file_as_string(bak_path)
+	assert_ne(bak_text, "{broken", "corrupt primary did not overwrite valid .bak")
+
+	mgr.delete_save()
+	mgr.free()
+	reader.free()
+	return true
+
+
+func test_dual_corrupt_primary_and_backup_falls_back_to_starter() -> bool:
+	var path: String = "user://test_save_dual_corrupt.json"
+	var bak_path: String = SaveManager.get_backup_path(path)
+	var mgr := SaveManager.new(path)
+	mgr.delete_save()
+
+	var f_primary: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	if f_primary != null:
+		f_primary.store_string("{broken_primary")
+		f_primary.close()
+	var f_bak: FileAccess = FileAccess.open(bak_path, FileAccess.WRITE)
+	if f_bak != null:
+		f_bak.store_string("not_json")
+		f_bak.close()
+
+	var recovered: SaveProfile = mgr.load_profile("", false)
+	assert_eq(recovered.version, SaveProfile.SCHEMA_VERSION, "dual-corrupt falls back to v2")
+	assert_eq(recovered.currency, 0, "dual-corrupt falls back to starter currency")
+	assert_eq(recovered.highest_unlocked_stage, 1, "dual-corrupt falls back to stage 1")
+	assert_true(recovered.owned_gear_ids.has("wand_apprentice"), "dual-corrupt restores starter")
+
+	mgr.delete_save()
+	mgr.free()
+	return true
+
+
+func test_delete_save_removes_primary_tmp_and_bak() -> bool:
+	var path: String = "user://test_save_delete_all.json"
+	var bak_path: String = SaveManager.get_backup_path(path)
+	var tmp_path: String = "%s.tmp" % path
+	var bak_tmp_path: String = "%s.tmp" % bak_path
+	var mgr := SaveManager.new(path)
+	mgr.delete_save()
+
+	var profile := SaveProfile.create_starter()
+	assert_eq(mgr.save_profile(profile), OK, "first save for delete test")
+	profile.currency = 100
+	assert_eq(mgr.save_profile(profile), OK, "second save creates .bak for delete test")
+
+	for extra_path: String in [tmp_path, bak_tmp_path]:
+		var tf: FileAccess = FileAccess.open(extra_path, FileAccess.WRITE)
+		if tf != null:
+			tf.store_string("{}")
+			tf.close()
+
+	assert_true(FileAccess.file_exists(path), "primary exists before delete_save")
+	assert_true(FileAccess.file_exists(bak_path), ".bak exists before delete_save")
+	assert_true(FileAccess.file_exists(tmp_path), ".tmp exists before delete_save")
+	assert_true(FileAccess.file_exists(bak_tmp_path), ".bak.tmp exists before delete_save")
+
+	assert_eq(mgr.delete_save(), OK, "delete_save removes primary, .tmp, and .bak")
+	assert_false(FileAccess.file_exists(path), "primary removed after delete_save")
+	assert_false(FileAccess.file_exists(bak_path), ".bak removed after delete_save")
+	assert_false(FileAccess.file_exists(tmp_path), ".tmp removed after delete_save")
+	assert_false(FileAccess.file_exists(bak_tmp_path), ".bak.tmp removed after delete_save")
+
+	mgr.free()
+	return true

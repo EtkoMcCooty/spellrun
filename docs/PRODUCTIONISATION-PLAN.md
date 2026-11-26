@@ -80,10 +80,10 @@
 
 | Test Layer | Prototype Baseline | Target Production Scope | Suite Path / Command | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| **Unit Tests** | 776 assertions across 7 unit suites | Retain all unit coverage + add release asset, icon dimension, and `export_presets.cfg` secret-hygiene assertions | `tests/unit/test_release_assets.gd` + `tests/unit/*.gd` (`godot_console --headless --path . --script res://tests/test_runner.gd`) | `[ ]` |
-| **Integration & Save Resilience Tests** | 113 assertions in `test_save_system.gd` | Expand with `v1 -> v2` schema migration, `.bak` backup creation & corruption recovery, future-version rejection, and `.tmp`/`.bak` cleanup | `tests/integration/test_save_system.gd` | `[ ]` |
+| **Unit Tests** | 776 assertions across 7 unit suites | Retain all unit coverage + add release asset, icon dimension, and `export_presets.cfg` secret-hygiene assertions | `tests/unit/test_release_assets.gd` + `tests/unit/*.gd` (`godot_console --headless --path . --script res://tests/test_runner.gd`) | `[x]` |
+| **Integration & Save Resilience Tests** | 113 assertions in `test_save_system.gd` | Expand with `v1 -> v2` schema migration, `.bak` backup creation & corruption recovery, future-version rejection, and `.tmp`/`.bak` cleanup | `tests/integration/test_save_system.gd` | `[x]` |
 | **E2E Smoke & Boot Tests** | 72 assertions in `test_e2e_progression_smoke.gd` | Full progression loop (Stage 1 -> Boss 1 -> gear/fusion -> `v2` save/reload -> Stage 2 -> Boss 2) + headless `--quit-after 60` clean boot | `tests/smoke/test_e2e_progression_smoke.gd` & `godot_console --headless --path . --quit-after 60` | `[ ]` |
-| **Failure & Security Paths** | Basic corruption & `res://` rejection | Corrupt primary + intact `.bak` recovery, dual-corrupt fallback, oversized payload cap, path traversal rejection, zero hardcoded secrets in `export_presets.cfg` | `tests/integration/test_save_system.gd` & `tests/unit/test_release_assets.gd` | `[ ]` |
+| **Failure & Security Paths** | Basic corruption & `res://` rejection | Corrupt primary + intact `.bak` recovery, dual-corrupt fallback, oversized payload cap, path traversal rejection, zero hardcoded secrets in `export_presets.cfg` | `tests/integration/test_save_system.gd` & `tests/unit/test_release_assets.gd` | `[x]` |
 
 - **Target Coverage Threshold:** 100% pass rate across all unit, integration, release-asset, and E2E smoke suites; 0 `SCRIPT ERROR` / `ERROR:` lines in headless logs; 0 `gdlint`/`gdformat` issues.
 - **Verification Command:** `godot_console --headless --path . --script res://tests/test_runner.gd`
@@ -99,10 +99,10 @@
 - [x] Commit: `refactor(productionise): harden architecture, security invariants, and error handling`
 
 ### Slice B: Test Suite Expansion (`sdlc-write-tests`)
-- [ ] Expand `tests/integration/test_save_system.gd` with `v1 -> v2` migration, `.bak` recovery on primary corruption, future-version rejection, and `.bak`/`.tmp` deletion checks.
-- [ ] Author `tests/unit/test_release_assets.gd` verifying Android icon/splash asset existence, dimensions, `export_presets.cfg` non-secret hygiene, and `project.godot` wiring.
-- [ ] Run full verification suite (`gdlint`, `gdformat --check`, `check_godot_project.py`, full `test_runner.gd`) and resolve any surfaced defects strictly via `sdlc-bug-hunt`.
-- [ ] Commit: `test(productionise): expand unit, integration, and e2e test coverage`
+- [x] Expand `tests/integration/test_save_system.gd` with `v1 -> v2` migration, `.bak` recovery on primary corruption, future-version rejection, and `.bak`/`.tmp` deletion checks.
+- [x] Author `tests/unit/test_release_assets.gd` verifying Android icon/splash asset existence, dimensions, `export_presets.cfg` non-secret hygiene, and `project.godot` wiring.
+- [x] Run full verification suite (`gdlint`, `gdformat --check`, `check_godot_project.py`, full `test_runner.gd`) and resolve any surfaced defects strictly via `sdlc-bug-hunt`.
+- [x] Commit: `test(productionise): expand unit, integration, and e2e test coverage`
 
 ### Slice C: Continuous Delivery Provisioning (`sdlc-cd`)
 - [ ] Audit `.github/workflows/ci.yml` (`sdlc-ci`) against `docs/RESEARCH.md` tokens and ensure release-asset/test coverage runs cleanly.

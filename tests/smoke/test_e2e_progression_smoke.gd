@@ -7,11 +7,15 @@ const TEST_SAVE_PATH: String = "user://test_e2e_progression_save.json"
 
 
 func _cleanup_test_save() -> void:
-	var tmp_path: String = "%s.tmp" % TEST_SAVE_PATH
-	if FileAccess.file_exists(tmp_path):
-		DirAccess.remove_absolute(tmp_path)
-	if FileAccess.file_exists(TEST_SAVE_PATH):
-		DirAccess.remove_absolute(TEST_SAVE_PATH)
+	var bak_path: String = "%s.bak" % TEST_SAVE_PATH
+	for candidate: String in [
+		TEST_SAVE_PATH,
+		"%s.tmp" % TEST_SAVE_PATH,
+		bak_path,
+		"%s.tmp" % bak_path,
+	]:
+		if FileAccess.file_exists(candidate):
+			DirAccess.remove_absolute(candidate)
 
 
 func _spawn_isolated_main(tree: SceneTree) -> Node:
