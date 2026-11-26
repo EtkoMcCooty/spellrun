@@ -1,6 +1,6 @@
 [project]
 name = "spellrun"
-version = "0.1.0"
+version = "1.0.0"
 description = "Offline-first 2D sidescrolling mage action-RPG built with Godot 4.7.2"
 requires-python = ">=3.15"
 dependencies = []

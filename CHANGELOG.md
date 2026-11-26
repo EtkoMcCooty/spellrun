@@ -4,14 +4,12 @@ All notable user-facing changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [v1.0.0] - 2026-11-26
+
 - Added automatic save backup recovery to protect player progress if a save file is damaged, seamless upgrades for older save files, and custom SpellRun Android app icons and launch splash screen.
-
 - Connected the full game loop through a new Sanctuary Hub with stage selection, Stage 2 unlocking after defeating the Stage 1 boss, integrated Gear Loadout and Spell Fusion tabs, live equipped spell names and cooldown timers on touch buttons, screen-shake feedback during combat, and automatic saving of equipped spells across restarts.
-
 - Added two playable sidescrolling stages (Mossbound Ruins and Obsidian Spire) with enemy waves, custom terrain tiles and creature sprites, escalating boss battles (Stone Warden and multi-phase Archon Sovereign), stage victory currency and gear drops, and clean retry or hub return on defeat.
-
 - Added the Spell Fusion Workshop so you can preview elemental spell combinations (Steam Burst, Plasma Lance, Glacial Nova, and Tempest Orb), spend earned currency to unlock fused spells, and equip them directly into your active spell slots.
-
 - Added four elemental spells you can cast in battle (Firebolt, Frost Shard, Arcane Nova, and Storm Lance), each with its own cooldown, spell effects, and impact feedback. Faster casting now shortens spell cooldowns.
 - Added the gear loadout and buildcraft screen with Wand/Staff, Robe, and Hat slots, collectible starter and drop equipment, custom equipment icons, and live stat comparison previews.
 - Added responsive landscape touch controls (left-hand movement joystick and right-hand jump, dash, and spell buttons with screen safe-area padding) and animated mage running, jumping, and dodging visuals.
