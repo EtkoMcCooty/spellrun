@@ -5,7 +5,8 @@ extends RefCounted
 
 const ICON_SIZE_PX: int = 64
 const INVALID_ICON_FRAME: int = -1
-const SAVE_SCHEMA_VERSION: int = 1
+const MIN_SAVE_SCHEMA_VERSION: int = 1
+const MAX_SAVE_SCHEMA_VERSION: int = 2
 const DEFAULT_RESOURCE_PATHS: Array[String] = [
 	"res://features/gear_inventory/data/wand_apprentice.tres",
 	"res://features/gear_inventory/data/wand_storm.tres",
@@ -223,10 +224,16 @@ func _apply_starter_loadout() -> void:
 
 func _is_supported_save_version(raw_version: Variant) -> bool:
 	if raw_version is int:
-		return (raw_version as int) == SAVE_SCHEMA_VERSION
+		var ver_int: int = raw_version
+		return ver_int >= MIN_SAVE_SCHEMA_VERSION and ver_int <= MAX_SAVE_SCHEMA_VERSION
 	if raw_version is float:
 		var ver_float: float = raw_version
-		return is_finite(ver_float) and ver_float == float(SAVE_SCHEMA_VERSION)
+		return (
+			is_finite(ver_float)
+			and ver_float >= float(MIN_SAVE_SCHEMA_VERSION)
+			and ver_float <= float(MAX_SAVE_SCHEMA_VERSION)
+			and ver_float == floor(ver_float)
+		)
 	return false
 
 

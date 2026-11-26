@@ -3,13 +3,15 @@ extends Resource
 
 ## Versioned offline save profile matching docs/ARCHITECTURE.md Section 3.3.
 
-const SCHEMA_VERSION: int = 1
+const MIN_SUPPORTED_SCHEMA_VERSION: int = 1
+const SCHEMA_VERSION: int = 2
 const STARTER_GEAR_IDS: Array[String] = GearItemResource.STARTER_GEAR_IDS
 const STARTER_SPELL_IDS: Array[String] = SpellResource.STARTER_SPELL_IDS
 const STARTER_STAGE: int = 1
 const MAX_SAFE_JSON_INT: int = 9007199254740991
 
 @export var version: int = SCHEMA_VERSION
+@export var saved_at_unix: int = 0
 @export var currency: int = 0
 @export var owned_gear_ids: Array[String] = []
 @export var equipped_gear_by_slot: Dictionary[int, String] = {}
@@ -21,6 +23,7 @@ const MAX_SAFE_JSON_INT: int = 9007199254740991
 static func create_starter() -> SaveProfile:
 	var profile := SaveProfile.new()
 	profile.version = SCHEMA_VERSION
+	profile.saved_at_unix = 0
 	profile.currency = 0
 	profile.owned_gear_ids.assign(STARTER_GEAR_IDS)
 	profile.equipped_gear_by_slot = {
@@ -34,35 +37,67 @@ static func create_starter() -> SaveProfile:
 	return profile
 
 
+static func parse_schema_version(raw_version: Variant) -> int:
+	if raw_version is int:
+		return raw_version as int
+	if raw_version is float:
+		var ver_float: float = raw_version
+		if (
+			is_finite(ver_float)
+			and ver_float >= -2147483648.0
+			and ver_float <= 2147483647.0
+			and ver_float == floor(ver_float)
+		):
+			return int(ver_float)
+		return -1
+	return -1
+
+
+static func is_supported_version(raw_version: Variant) -> bool:
+	var ver: int = parse_schema_version(raw_version)
+	return ver >= MIN_SUPPORTED_SCHEMA_VERSION and ver <= SCHEMA_VERSION
+
+
+static func migrate_dictionary(data: Dictionary) -> Dictionary:
+	var migrated: Dictionary = data.duplicate(true)
+	var ver: int = parse_schema_version(data.get("version", -1))
+	if ver == 1:
+		migrated["version"] = SCHEMA_VERSION
+		migrated["saved_at_unix"] = data.get("saved_at_unix", 0)
+	return migrated
+
+
 static func from_dictionary(raw: Variant) -> SaveProfile:
 	if not (raw is Dictionary):
 		push_warning("SaveProfile expected Dictionary root; falling back to starter profile.")
 		return create_starter()
 
 	var data: Dictionary = raw
-	if not _is_supported_version(data.get("version", -1)):
+	if not is_supported_version(data.get("version", -1)):
 		push_warning("SaveProfile schema version mismatch; falling back to starter profile.")
 		return create_starter()
 
+	var migrated: Dictionary = migrate_dictionary(data)
 	var profile := SaveProfile.new()
 	profile.version = SCHEMA_VERSION
-	profile.currency = _sanitise_int(data.get("currency", 0), 0, 0)
+	profile.saved_at_unix = _sanitise_int(migrated.get("saved_at_unix", 0), 0, 0)
+	profile.currency = _sanitise_int(migrated.get("currency", 0), 0, 0)
 	profile.highest_unlocked_stage = _sanitise_int(
-		data.get("highest_unlocked_stage", STARTER_STAGE),
+		migrated.get("highest_unlocked_stage", STARTER_STAGE),
 		STARTER_STAGE,
 		STARTER_STAGE,
 	)
 
-	profile.owned_gear_ids = _sanitise_string_list(data.get("owned_gear_ids", []))
+	profile.owned_gear_ids = _sanitise_string_list(migrated.get("owned_gear_ids", []))
 	if profile.owned_gear_ids.is_empty():
 		profile.owned_gear_ids.assign(STARTER_GEAR_IDS)
 
 	profile.equipped_gear_by_slot = _sanitise_equipped_gear(
-		data.get("equipped_gear_by_slot", {}),
+		migrated.get("equipped_gear_by_slot", {}),
 		profile.owned_gear_ids,
 	)
 
-	profile.unlocked_spell_ids = _sanitise_string_list(data.get("unlocked_spell_ids", []))
+	profile.unlocked_spell_ids = _sanitise_string_list(migrated.get("unlocked_spell_ids", []))
 	if profile.unlocked_spell_ids.is_empty():
 		profile.unlocked_spell_ids.assign(STARTER_SPELL_IDS)
 
@@ -70,7 +105,9 @@ static func from_dictionary(raw: Variant) -> SaveProfile:
 	for unlocked_id: String in profile.unlocked_spell_ids:
 		unlocked_set[unlocked_id] = true
 
-	var candidate_spells: Array[String] = _sanitise_string_list(data.get("equipped_spell_ids", []))
+	var candidate_spells: Array[String] = _sanitise_string_list(
+		migrated.get("equipped_spell_ids", [])
+	)
 	var valid_equipped: Array[String] = []
 	for spell_id: String in candidate_spells:
 		if valid_equipped.size() >= SpellResource.MAX_ACTIVE_SLOTS:
@@ -81,15 +118,6 @@ static func from_dictionary(raw: Variant) -> SaveProfile:
 		valid_equipped.append(profile.unlocked_spell_ids[0])
 	profile.equipped_spell_ids = valid_equipped
 	return profile
-
-
-static func _is_supported_version(raw_version: Variant) -> bool:
-	if raw_version is int:
-		return (raw_version as int) == SCHEMA_VERSION
-	if raw_version is float:
-		var ver_float: float = raw_version
-		return is_finite(ver_float) and ver_float == float(SCHEMA_VERSION)
-	return false
 
 
 static func _sanitise_int(raw_value: Variant, min_value: int, fallback: int) -> int:
@@ -156,6 +184,7 @@ func to_dictionary() -> Dictionary:
 	equipped_spells_copy.assign(equipped_spell_ids)
 	return {
 		"version": version,
+		"saved_at_unix": saved_at_unix,
 		"currency": currency,
 		"owned_gear_ids": gear_copy,
 		"equipped_gear_by_slot": equipped_gear_by_slot.duplicate(),
@@ -175,6 +204,7 @@ func clone_deep() -> SaveProfile:
 		return cloned
 	var copy := SaveProfile.new()
 	copy.version = version
+	copy.saved_at_unix = saved_at_unix
 	copy.currency = currency
 	copy.owned_gear_ids.assign(owned_gear_ids)
 	copy.equipped_gear_by_slot = equipped_gear_by_slot.duplicate()

@@ -4,7 +4,8 @@ extends RefCounted
 ## Pure headless-safe spell catalogue, 2-slot active spell bar, and cooldown tracker.
 
 const MAX_ACTIVE_SLOTS: int = SpellResource.MAX_ACTIVE_SLOTS
-const SAVE_SCHEMA_VERSION: int = 1
+const MIN_SAVE_SCHEMA_VERSION: int = 1
+const MAX_SAVE_SCHEMA_VERSION: int = 2
 const INVALID_VFX_FRAME: int = -1
 const DEFAULT_RESOURCE_PATHS: Array[String] = [
 	"res://features/combat_spells/data/firebolt.tres",
@@ -268,8 +269,14 @@ func _apply_equipped_entries(raw_equipped: Variant) -> void:
 
 func _is_supported_save_version(raw_version: Variant) -> bool:
 	if raw_version is int:
-		return (raw_version as int) == SAVE_SCHEMA_VERSION
+		var ver_int: int = raw_version
+		return ver_int >= MIN_SAVE_SCHEMA_VERSION and ver_int <= MAX_SAVE_SCHEMA_VERSION
 	if raw_version is float:
 		var ver_float: float = raw_version
-		return is_finite(ver_float) and ver_float == float(SAVE_SCHEMA_VERSION)
+		return (
+			is_finite(ver_float)
+			and ver_float >= float(MIN_SAVE_SCHEMA_VERSION)
+			and ver_float <= float(MAX_SAVE_SCHEMA_VERSION)
+			and ver_float == floor(ver_float)
+		)
 	return false

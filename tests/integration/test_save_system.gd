@@ -3,7 +3,7 @@ extends TestSuite
 
 func test_starter_profile_defaults_and_deep_clone() -> bool:
 	var starter: SaveProfile = SaveProfile.create_starter()
-	assert_eq(starter.version, SaveProfile.SCHEMA_VERSION, "starter schema version is 1")
+	assert_eq(starter.version, SaveProfile.SCHEMA_VERSION, "starter schema version matches")
 	assert_eq(starter.currency, 0, "starter currency is 0")
 	assert_eq(starter.highest_unlocked_stage, 1, "starter stage is 1")
 	assert_true(starter.owned_gear_ids.has("wand_apprentice"), "starter owns apprentice wand")
@@ -47,10 +47,14 @@ func test_starter_profile_defaults_and_deep_clone() -> bool:
 
 	# Verify clone_deep preserves exact raw fields without running schema fallback.
 	var unvalidated := SaveProfile.new()
-	unvalidated.version = 2
+	unvalidated.version = SaveProfile.SCHEMA_VERSION + 1
 	unvalidated.currency = 50
 	var raw_clone: SaveProfile = unvalidated.clone_deep()
-	assert_eq(raw_clone.version, 2, "clone_deep preserves non-default version")
+	assert_eq(
+		raw_clone.version,
+		SaveProfile.SCHEMA_VERSION + 1,
+		"clone_deep preserves non-default version",
+	)
 	assert_eq(raw_clone.owned_gear_ids.size(), 0, "clone_deep preserves empty arrays")
 
 	var exported_dict: Dictionary = starter.to_dictionary()
@@ -117,7 +121,7 @@ func test_save_and_load_round_trip_preserves_all_fields() -> bool:
 
 	# Unsupported version fails cleanly.
 	var bad_ver := SaveProfile.create_starter()
-	bad_ver.version = 2
+	bad_ver.version = SaveProfile.SCHEMA_VERSION + 1
 	assert_eq(
 		writer.save_profile(bad_ver, backup_path),
 		ERR_INVALID_DATA,
@@ -142,7 +146,7 @@ func test_save_and_load_round_trip_preserves_all_fields() -> bool:
 	if GameEvents.save_loaded.is_connected(on_loaded):
 		GameEvents.save_loaded.disconnect(on_loaded)
 
-	assert_eq(restored.version, 1, "restored schema version matches")
+	assert_eq(restored.version, SaveProfile.SCHEMA_VERSION, "restored schema version matches")
 	assert_eq(restored.currency, 425, "restored currency preserves value")
 	assert_eq(restored.highest_unlocked_stage, 2, "restored stage unlock preserves value")
 	assert_eq(restored.owned_gear_ids.size(), 4, "restored owned gear count matches")
@@ -200,7 +204,11 @@ func test_missing_or_corrupt_save_recovers_to_starter_profile() -> bool:
 			f.store_string(raw_text)
 			f.close()
 		var recovered: SaveProfile = mgr.load_profile(corrupt_path, false)
-		assert_eq(recovered.version, 1, "corrupt case %d recovers version 1" % idx)
+		assert_eq(
+			recovered.version,
+			SaveProfile.SCHEMA_VERSION,
+			"corrupt case %d recovers latest schema version" % idx,
+		)
 		assert_eq(recovered.currency, 0, "corrupt case %d recovers starter currency" % idx)
 		assert_true(
 			recovered.owned_gear_ids.has("wand_apprentice"),
@@ -255,8 +263,16 @@ func test_missing_or_corrupt_save_recovers_to_starter_profile() -> bool:
 	)
 
 	# Direct from_dictionary boundary coverage (NAN, INF, 1e25, empty lists, non-dict roots).
-	assert_eq(SaveProfile.from_dictionary(null).version, 1, "null root recovers starter")
-	assert_eq(SaveProfile.from_dictionary(123).version, 1, "int root recovers starter")
+	assert_eq(
+		SaveProfile.from_dictionary(null).version,
+		SaveProfile.SCHEMA_VERSION,
+		"null root recovers starter",
+	)
+	assert_eq(
+		SaveProfile.from_dictionary(123).version,
+		SaveProfile.SCHEMA_VERSION,
+		"int root recovers starter",
+	)
 	assert_eq(
 		SaveProfile.from_dictionary({"version": 1.5, "currency": 50}).currency,
 		0,

@@ -22,6 +22,10 @@ func _exit_tree() -> void:
 	_disconnect_events()
 
 
+static func get_backup_path(path: String) -> String:
+	return "%s.bak" % path
+
+
 static func is_valid_user_path(path: String) -> bool:
 	var trimmed: String = path.strip_edges()
 	if path.is_empty() or path != trimmed or not path.begins_with("user://"):
@@ -52,12 +56,14 @@ func save_profile(profile: SaveProfile = null, target_path: String = "") -> Erro
 		return ERR_INVALID_PARAMETER
 
 	var active_profile: SaveProfile = profile if profile != null else _ensure_profile()
-	if active_profile.version != SaveProfile.SCHEMA_VERSION:
+	if not SaveProfile.is_supported_version(active_profile.version):
 		push_warning(
 			"SaveManager rejected unsupported profile schema version: %d" % active_profile.version
 		)
 		return ERR_INVALID_DATA
 	var normalised: SaveProfile = active_profile.sanitised()
+	var now_unix: int = maxi(int(Time.get_unix_time_from_system()), 1)
+	normalised.saved_at_unix = maxi(normalised.saved_at_unix, now_unix)
 
 	var parent_dir: String = effective_path.get_base_dir()
 	if not parent_dir.is_empty() and parent_dir != "user://" and parent_dir != "user:/":
@@ -79,7 +85,35 @@ func save_profile(profile: SaveProfile = null, target_path: String = "") -> Erro
 
 
 func _write_atomic_json(effective_path: String, payload: String) -> Error:
-	var tmp_path: String = "%s.tmp" % effective_path
+	_rotate_backup_if_valid(effective_path)
+	return _write_atomic_bytes(effective_path, payload.to_utf8_buffer())
+
+
+func _rotate_backup_if_valid(effective_path: String) -> void:
+	if not FileAccess.file_exists(effective_path):
+		return
+	if _try_read_and_parse_profile(effective_path) == null:
+		return
+	var src: FileAccess = FileAccess.open(effective_path, FileAccess.READ)
+	if src == null:
+		return
+	var src_len: int = src.get_length()
+	if src_len <= 0 or src_len > MAX_SAVE_FILE_BYTES:
+		src.close()
+		return
+	var raw_bytes: PackedByteArray = src.get_buffer(src_len)
+	var read_err: Error = src.get_error()
+	src.close()
+	if raw_bytes.is_empty() or (read_err != OK and read_err != ERR_FILE_EOF):
+		return
+	var bak_path: String = get_backup_path(effective_path)
+	var bak_err: Error = _write_atomic_bytes(bak_path, raw_bytes)
+	if bak_err != OK:
+		push_warning("SaveManager failed to rotate backup %s (err=%d)" % [bak_path, bak_err])
+
+
+func _write_atomic_bytes(target_path: String, bytes: PackedByteArray) -> Error:
+	var tmp_path: String = "%s.tmp" % target_path
 	var file: FileAccess = FileAccess.open(tmp_path, FileAccess.WRITE)
 	if file == null:
 		var open_err: Error = FileAccess.get_open_error()
@@ -88,7 +122,7 @@ func _write_atomic_json(effective_path: String, payload: String) -> Error:
 		push_warning("SaveManager failed to open %s (err=%d)" % [tmp_path, open_err])
 		return open_err
 
-	var write_ok: bool = file.store_string(payload)
+	var write_ok: bool = file.store_buffer(bytes)
 	file.flush()
 	var write_err: Error = file.get_error()
 	file.close()
@@ -99,13 +133,11 @@ func _write_atomic_json(effective_path: String, payload: String) -> Error:
 		push_warning("SaveManager failed to write %s (err=%d)" % [tmp_path, err_code])
 		return err_code
 
-	var rename_err: Error = DirAccess.rename_absolute(tmp_path, effective_path)
+	var rename_err: Error = DirAccess.rename_absolute(tmp_path, target_path)
 	if rename_err != OK:
 		if FileAccess.file_exists(tmp_path):
 			DirAccess.remove_absolute(tmp_path)
-		push_warning(
-			"SaveManager failed atomic rename to %s (err=%d)" % [effective_path, rename_err]
-		)
+		push_warning("SaveManager failed atomic rename to %s (err=%d)" % [target_path, rename_err])
 		return rename_err
 
 	return OK
@@ -120,9 +152,18 @@ func load_profile(source_path: String = "", emit_event: bool = true) -> SaveProf
 	var loaded: SaveProfile = null
 	if not FileAccess.file_exists(effective_path):
 		push_warning("Save file missing at %s; initialising starter profile." % effective_path)
-		loaded = SaveProfile.create_starter()
 	else:
-		loaded = _read_and_parse_profile(effective_path)
+		loaded = _try_read_and_parse_profile(effective_path)
+
+	if loaded == null:
+		var bak_path: String = get_backup_path(effective_path)
+		if FileAccess.file_exists(bak_path):
+			loaded = _try_read_and_parse_profile(bak_path)
+			if loaded != null:
+				push_warning("SaveManager recovered profile from backup %s." % bak_path)
+
+	if loaded == null:
+		loaded = SaveProfile.create_starter()
 
 	current_profile = loaded.clone_deep()
 	if emit_event:
@@ -132,6 +173,9 @@ func load_profile(source_path: String = "", emit_event: bool = true) -> SaveProf
 
 func load_or_init_profile(emit_event: bool = true) -> SaveProfile:
 	if is_valid_user_path(save_path) and FileAccess.file_exists(save_path):
+		return load_profile(save_path, emit_event)
+	var bak_path: String = get_backup_path(save_path)
+	if is_valid_user_path(save_path) and FileAccess.file_exists(bak_path):
 		return load_profile(save_path, emit_event)
 	current_profile = SaveProfile.create_starter()
 	if emit_event:
@@ -143,15 +187,23 @@ func delete_save(target_path: String = "") -> Error:
 	var effective_path: String = save_path if target_path.is_empty() else target_path
 	if not is_valid_user_path(effective_path):
 		return ERR_INVALID_PARAMETER
-	var tmp_path: String = "%s.tmp" % effective_path
-	if FileAccess.file_exists(tmp_path):
-		DirAccess.remove_absolute(tmp_path)
-	if not FileAccess.file_exists(effective_path):
-		return OK
-	return DirAccess.remove_absolute(effective_path)
+	var bak_path: String = get_backup_path(effective_path)
+	var candidates: Array[String] = [
+		effective_path,
+		"%s.tmp" % effective_path,
+		bak_path,
+		"%s.tmp" % bak_path,
+	]
+	var first_err: Error = OK
+	for candidate: String in candidates:
+		if FileAccess.file_exists(candidate):
+			var err: Error = DirAccess.remove_absolute(candidate)
+			if err != OK and first_err == OK:
+				first_err = err
+	return first_err
 
 
-func _read_and_parse_profile(effective_path: String) -> SaveProfile:
+func _read_raw_save_text(effective_path: String) -> String:
 	var file: FileAccess = FileAccess.open(effective_path, FileAccess.READ)
 	if file == null:
 		var open_err: Error = FileAccess.get_open_error()
@@ -161,7 +213,7 @@ func _read_and_parse_profile(effective_path: String) -> SaveProfile:
 				% [effective_path, open_err]
 			)
 		)
-		return SaveProfile.create_starter()
+		return ""
 
 	var file_bytes: int = file.get_length()
 	if file_bytes > MAX_SAVE_FILE_BYTES:
@@ -169,7 +221,7 @@ func _read_and_parse_profile(effective_path: String) -> SaveProfile:
 		push_warning(
 			"Save file at %s exceeds size limit; initialising starter profile." % effective_path
 		)
-		return SaveProfile.create_starter()
+		return ""
 
 	var raw_text: String = file.get_as_text()
 	var read_err: Error = file.get_error()
@@ -181,11 +233,19 @@ func _read_and_parse_profile(effective_path: String) -> SaveProfile:
 				% [effective_path, read_err]
 			)
 		)
-		return SaveProfile.create_starter()
+		return ""
 
 	if raw_text.strip_edges().is_empty():
 		push_warning("Save file empty at %s; initialising starter profile." % effective_path)
-		return SaveProfile.create_starter()
+		return ""
+
+	return raw_text
+
+
+func _try_read_and_parse_profile(effective_path: String) -> SaveProfile:
+	var raw_text: String = _read_raw_save_text(effective_path)
+	if raw_text.is_empty():
+		return null
 
 	var json := JSON.new()
 	var parse_err: Error = json.parse(raw_text)
@@ -196,9 +256,18 @@ func _read_and_parse_profile(effective_path: String) -> SaveProfile:
 				% [effective_path, json.get_error_message()]
 			)
 		)
-		return SaveProfile.create_starter()
+		return null
 
-	return SaveProfile.from_dictionary(json.data)
+	if not (json.data is Dictionary):
+		push_warning("SaveProfile expected Dictionary root; falling back to starter profile.")
+		return null
+
+	var root_dict: Dictionary = json.data
+	if not SaveProfile.is_supported_version(root_dict.get("version", -1)):
+		push_warning("SaveProfile schema version mismatch; falling back to starter profile.")
+		return null
+
+	return SaveProfile.from_dictionary(root_dict)
 
 
 func _ensure_profile() -> SaveProfile:
