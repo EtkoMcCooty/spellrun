@@ -298,6 +298,21 @@ func test_missing_or_corrupt_save_recovers_to_starter_profile() -> bool:
 	assert_eq(float_edge.currency, 0, "NAN currency recovers cleanly to 0")
 	assert_eq(float_edge.highest_unlocked_stage, 1, "INF stage recovers cleanly to 1")
 	assert_eq(
+		SaveProfile.from_dictionary({"version": 2, "saved_at_unix": -42}).saved_at_unix,
+		0,
+		"negative saved_at_unix clamps to 0",
+	)
+	assert_eq(
+		SaveProfile.from_dictionary({"version": 2, "saved_at_unix": NAN}).saved_at_unix,
+		0,
+		"NAN saved_at_unix recovers to 0",
+	)
+	assert_eq(
+		SaveProfile.from_dictionary({"version": 2, "saved_at_unix": 1e25}).saved_at_unix,
+		SaveProfile.MAX_SAFE_JSON_INT,
+		"1e25 saved_at_unix caps cleanly at MAX_SAFE_JSON_INT",
+	)
+	assert_eq(
 		float_edge.owned_gear_ids.size(),
 		SaveProfile.STARTER_GEAR_IDS.size(),
 		"empty owned gear falls back to starter",
@@ -644,6 +659,25 @@ func test_backup_created_and_recovers_corrupt_primary() -> bool:
 	assert_eq(mgr.save_profile(profile_c), OK, "saving profile C over corrupt primary succeeds")
 	var bak_text: String = FileAccess.get_file_as_string(bak_path)
 	assert_ne(bak_text, "{broken", "corrupt primary did not overwrite valid .bak")
+
+	# Future-version primary falls back to valid .bak instead of discarding progression.
+	var future_file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	if future_file != null:
+		future_file.store_string('{"version": 99, "currency": 9999}')
+		future_file.close()
+	var future_recovered: SaveProfile = reader.load_profile("", false)
+	assert_eq(
+		future_recovered.currency,
+		240,
+		"future-version primary recovers valid .bak progression",
+	)
+
+	# Missing primary with intact .bak recovers on boot via load_or_init_profile().
+	DirAccess.remove_absolute(path)
+	var boot_reader := SaveManager.new(path)
+	var boot_recovered: SaveProfile = boot_reader.load_or_init_profile(false)
+	assert_eq(boot_recovered.currency, 240, "load_or_init_profile recovers intact .bak")
+	boot_reader.free()
 
 	mgr.delete_save()
 	mgr.free()

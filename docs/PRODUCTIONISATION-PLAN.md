@@ -44,8 +44,8 @@
   - Godot & `uv` helpers: `chickensoft-games/setup-godot@v2`, `astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0`
 - **Required GitHub Repository Secrets & Environments (`.github/workflows/cd.yml`):**
   - `ANDROID_KEYSTORE_BASE64`: Base64-encoded Android release `.keystore`/`.jks` file written ephemerally on the runner during CD.
-  - `ANDROID_KEYSTORE_USER`: Android release keystore alias (`release/key` in ephemeral `.godot/export_credentials.cfg`).
-  - `ANDROID_KEYSTORE_PASSWORD`: Android release keystore / key password (`release/password` in ephemeral `.godot/export_credentials.cfg`).
+  - `ANDROID_KEYSTORE_USER`: Android release keystore alias (`keystore/release_user` in ephemeral `.godot/export_credentials.cfg`).
+  - `ANDROID_KEYSTORE_PASSWORD`: Android release keystore / key password (`keystore/release_password` in ephemeral `.godot/export_credentials.cfg`).
   - `GITHUB_TOKEN`: Built-in GitHub Actions token (`contents: write` scoped strictly to release job) for publishing GitHub Releases.
 
 ---
@@ -56,7 +56,7 @@
 - [x] Verify zero secrets, passwords, or local machine paths exist in `export_presets.cfg` or `project.godot`.
 - [x] Keep `.godot/export_credentials.cfg`, `*.keystore`, and `*.jks` strictly gitignored; construct `.godot/export_credentials.cfg` ephemerally in `.github/workflows/cd.yml` from repository secrets and clean it up after export.
 - [x] Enforce strict `user://`-only save path validation (`SaveManager.is_valid_user_path()`), rejecting `res://`, directory traversal (`..`), and control characters across primary, `.tmp`, and `.bak` files.
-- [ ] Audit `pyproject.toml` / `uv.lock` and project tooling for zero critical/high vulnerabilities or deprecated dependencies (`latest-deps`).
+- [x] Audit `pyproject.toml` / `uv.lock` and project tooling for zero critical/high vulnerabilities or deprecated dependencies (`latest-deps`).
 
 ### 3.2 Save Resilience & Error Boundaries
 - [x] Upgrade `SaveProfile` to `SCHEMA_VERSION = 2` with deterministic `v1 -> v2` forward migration preserving `currency`, `owned_gear_ids`, `equipped_gear_by_slot`, `unlocked_spell_ids`, `equipped_spell_ids`, and `highest_unlocked_stage`.
@@ -69,7 +69,7 @@
 - [x] Ensure save warnings, export errors, and CI test failures emit clear contextual diagnostics with zero PII or secret leakage.
 
 ### 3.4 Build & Performance Gate
-- [ ] Verify clean execution across `uv run gdlint`, `uv run gdformat --check`, `godot --headless --path . --import`, `check_godot_project.py --json`, full `tests/test_runner.gd`, and `godot --headless --path . --quit-after 60`.
+- [x] Verify clean execution across `uv run gdlint`, `uv run gdformat --check`, `godot --headless --path . --import`, `check_godot_project.py --json`, full `tests/test_runner.gd`, and `godot --headless --path . --quit-after 60`.
 - [ ] Verify release `.apk` packaging (`godot --headless --path . --export-release "Android" build/android/spellrun.apk`) and SHA-256 checksum generation.
 
 ---
@@ -82,7 +82,7 @@
 | :--- | :--- | :--- | :--- | :--- |
 | **Unit Tests** | 776 assertions across 7 unit suites | Retain all unit coverage + add release asset, icon dimension, and `export_presets.cfg` secret-hygiene assertions | `tests/unit/test_release_assets.gd` + `tests/unit/*.gd` (`godot_console --headless --path . --script res://tests/test_runner.gd`) | `[x]` |
 | **Integration & Save Resilience Tests** | 113 assertions in `test_save_system.gd` | Expand with `v1 -> v2` schema migration, `.bak` backup creation & corruption recovery, future-version rejection, and `.tmp`/`.bak` cleanup | `tests/integration/test_save_system.gd` | `[x]` |
-| **E2E Smoke & Boot Tests** | 72 assertions in `test_e2e_progression_smoke.gd` | Full progression loop (Stage 1 -> Boss 1 -> gear/fusion -> `v2` save/reload -> Stage 2 -> Boss 2) + headless `--quit-after 60` clean boot | `tests/smoke/test_e2e_progression_smoke.gd` & `godot_console --headless --path . --quit-after 60` | `[ ]` |
+| **E2E Smoke & Boot Tests** | 72 assertions in `test_e2e_progression_smoke.gd` | Full progression loop (Stage 1 -> Boss 1 -> gear/fusion -> `v2` save/reload -> Stage 2 -> Boss 2) + headless `--quit-after 60` clean boot | `tests/smoke/test_e2e_progression_smoke.gd` & `godot_console --headless --path . --quit-after 60` | `[x]` |
 | **Failure & Security Paths** | Basic corruption & `res://` rejection | Corrupt primary + intact `.bak` recovery, dual-corrupt fallback, oversized payload cap, path traversal rejection, zero hardcoded secrets in `export_presets.cfg` | `tests/integration/test_save_system.gd` & `tests/unit/test_release_assets.gd` | `[x]` |
 
 - **Target Coverage Threshold:** 100% pass rate across all unit, integration, release-asset, and E2E smoke suites; 0 `SCRIPT ERROR` / `ERROR:` lines in headless logs; 0 `gdlint`/`gdformat` issues.
@@ -110,8 +110,8 @@
 - [x] Commit: `ci(productionise): provision continuous delivery pipeline via sdlc-cd`
 
 ### Slice D: Deep Review & Dependency Hygiene (`sdlc-code-review --deep` & `latest-deps`)
-- [ ] Run `latest-deps` check (`uv` dependencies, `gdtoolkit`, Godot `4.7.2` strict warning flags, zero deprecation warnings, zero static errors).
-- [ ] Execute `sdlc-code-review --deep` (Data, Architecture, and Logic layers) and remediate **all P0 and P1 findings**.
+- [x] Run `latest-deps` check (`uv` dependencies, `gdtoolkit`, Godot `4.7.2` strict warning flags, zero deprecation warnings, zero static errors).
+- [x] Execute `sdlc-code-review --deep` (Data, Architecture, and Logic layers) and remediate **all P0 and P1 findings**.
 - [ ] Verify clean headless boot check (`godot_console --headless --path . --quit-after 60`) and local Android `.apk` export build.
 
 ---

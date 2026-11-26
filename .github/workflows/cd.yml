@@ -29,9 +29,12 @@ jobs:
       - name: Resolve release tag
         id: release_info
         shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_TAG: ${{ inputs.tag }}
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            TAG="${{ inputs.tag }}"
+          if [ "${EVENT_NAME}" = "workflow_dispatch" ]; then
+            TAG="${INPUT_TAG}"
           else
             TAG="${GITHUB_REF_NAME}"
           fi
@@ -94,8 +97,14 @@ jobs:
         timeout-minutes: 5
         shell: bash
         run: |
+          set +e
           godot --headless --path . --script res://tests/test_runner.gd > test.log 2>&1
+          rc=$?
+          set -e
           cat test.log
+          if [ "$rc" -ne 0 ]; then
+            exit "$rc"
+          fi
           if grep -nE "^ *(SCRIPT ERROR|ERROR):" test.log; then
             echo "Godot logged script or runtime errors during tests."
             exit 1
@@ -105,8 +114,14 @@ jobs:
         timeout-minutes: 3
         shell: bash
         run: |
+          set +e
           godot --headless --path . --quit-after 60 > boot.log 2>&1
+          rc=$?
+          set -e
           cat boot.log
+          if [ "$rc" -ne 0 ]; then
+            exit "$rc"
+          fi
           if grep -nE "^ *(SCRIPT ERROR|ERROR):" boot.log; then
             echo "Godot logged script or runtime errors during smoke boot."
             exit 1
@@ -124,20 +139,26 @@ jobs:
             exit 1
           fi
           KEYSTORE_PATH="${RUNNER_TEMP}/spellrun-release.keystore"
-          printf '%s' "${ANDROID_KEYSTORE_BASE64}" | base64 --decode > "${KEYSTORE_PATH}"
+          printf '%s' "${ANDROID_KEYSTORE_BASE64}" | tr -d '[:space:]' | base64 --decode > "${KEYSTORE_PATH}"
           mkdir -p .godot
-          {
-            echo "[preset.0.options]"
-            echo ""
-            printf 'keystore/release="%s"\n' "${KEYSTORE_PATH}"
-            printf 'keystore/release_user="%s"\n' "${ANDROID_KEYSTORE_USER}"
-            printf 'keystore/release_password="%s"\n' "${ANDROID_KEYSTORE_PASSWORD}"
-          } > .godot/export_credentials.cfg
+          KEYSTORE_PATH="${KEYSTORE_PATH}" uv run python -c '
+          import json, os
+          from pathlib import Path
+          lines = [
+              "[preset.0.options]",
+              "",
+              f"keystore/release={json.dumps(os.environ[\"KEYSTORE_PATH\"])}",
+              f"keystore/release_user={json.dumps(os.environ[\"ANDROID_KEYSTORE_USER\"])}",
+              f"keystore/release_password={json.dumps(os.environ[\"ANDROID_KEYSTORE_PASSWORD\"])}",
+          ]
+          Path(".godot/export_credentials.cfg").write_text("\n".join(lines) + "\n", encoding="utf-8")
+          '
 
       - name: Export signed Android release APK & checksum
         shell: bash
+        env:
+          RELEASE_TAG: ${{ steps.release_info.outputs.tag }}
         run: |
-          RELEASE_TAG="${{ steps.release_info.outputs.tag }}"
           mkdir -p build/android
           godot --headless --path . --export-release "Android" "build/android/spellrun-${RELEASE_TAG}.apk"
           if [ ! -f "build/android/spellrun-${RELEASE_TAG}.apk" ]; then
@@ -186,8 +207,9 @@ jobs:
       - name: Generate Changelog & Release Notes
         id: changelog
         shell: bash
+        env:
+          TAG: ${{ needs.build-release.outputs.release_tag }}
         run: |
-          TAG="${{ needs.build-release.outputs.release_tag }}"
           CLEAN_TAG="${TAG#v}"
           NOTES=""
 
