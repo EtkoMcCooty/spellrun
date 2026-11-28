@@ -1,7 +1,7 @@
 # Project Roadmap & Execution Ledger (Vertical Slice Architecture)
 
-> **Overall Progress:** 8 / 8 tasks completed (100%)  
-> **Last Updated:** 2026-11-26  
+> **Overall Progress:** 8 / 10 tasks completed (80%)  
+> **Last Updated:** 2026-11-28  
 
 ---
 
@@ -31,3 +31,8 @@ Deliver the complete playable Prototype RPG loop across gear-driven stats, eleme
 ### Milestone 3: End-to-End Integration, Android APK Build & Prototype Polish [SHIPPED - v1.0.0 (2026-11-26)]
 Verify the full cross-slice loop in headless CI, tune mobile game feel and landscape framing, and confirm direct Android `.apk` sideloading.
 - [x] [e2e-smoke-polish] Cross-Slice E2E Smoke & Android APK Verification: Wire full progression loop (hub -> Stage 1 -> Boss 1 rewards -> gear equip -> spell fusion -> save/reload -> Stage 2 & Boss 2), add cross-slice headless smoke tests, polish `game-feel`/HUD scaling, update `CHANGELOG.md`, and verify `spellrun.apk` export for sideloading *(PRD Features 1–5)*.
+
+### Milestone 4: Hub UI Overhaul & Spell Loadout (v1.1.0)
+Give SpellRun a cohesive, modern light-blue and white arcane UI across the Sanctuary Hub and let players freely browse and equip any unlocked base or fused spell into their 2 active combat slots.
+- [ ] [spell-loadout-slice] Dedicated Spells Tab & Active Spell Equipping: Build `SpellLoadoutPanel` (`features/combat_spells/spell_loadout_panel.tscn` / `.gd`) integrated as a dedicated `Spells` tab in `HubScreen` (`Stages | Gear | Spells | Fusion`) so players can inspect all unlocked base and fused spells, assign/swap them across Active Slot 1 & Slot 2 with clean validation, persist via `SaveProfile` v2, and carry loadouts into Stage 1 & Stage 2 combat *(PRD Feature 6)*.
+- [ ] [hub-ui-overhaul] Light-Blue & White Arcane Sanctuary Hub UI Overhaul: Create a shared Godot `Theme` (`shared/theme/arcane_theme.tres` + `StyleBoxFlat` cards, pills, and tactile buttons) in a bright light-blue and white magical palette and apply it across `HubScreen` and all four Hub tabs (`Stages`, `Gear`, `Spells`, `Fusion`) with clear active-tab indication, currency badge, card hierarchy, safe-area margins, and `>= 48x48px` touch targets *(PRD Feature 7; in-stage `TouchHUD` restyle deferred)*.
