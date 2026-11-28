@@ -1,6 +1,6 @@
 # Project Roadmap & Execution Ledger (Vertical Slice Architecture)
 
-> **Overall Progress:** 12 / 13 tasks completed (92%)  
+> **Overall Progress:** 13 / 13 tasks completed (100%)  
 > **Last Updated:** 2026-11-28  
 
 ---
@@ -41,4 +41,4 @@ Give SpellRun a cohesive, modern light-blue and white arcane UI across the Sanct
 ### Milestone 5: In-App APK Self-Updater
 Enable in-place Android updates directly inside SpellRun via verified in-app `.apk` + `.sha256` downloading, native Android package installer launching, and an on-demand manual check button in the Sanctuary Hub header.
 - [x] [in-app-update-downloader] In-App APK Downloader, SHA-256 Verification & Hub Manual Update UI: Extend `UpdateChecker` to parse and allowlist GitHub Release `.apk` and `.apk.sha256` asset URLs and support manual checks; build `UpdateDownloader` (streaming `user://updates/` download, live progress, cancel/retry, `HashingContext.HASH_SHA256` verification, startup stale-APK cleanup) and `NativeUpdaterBridge` (`SpellRunUpdater` singleton wrapper with browser fallback); upgrade `UpdatePromptDialog` and add a compact manual `Updates` button in the `HubScreen` header with full headless SceneTree tests *(PRD Feature 9, ADR-0006)*.
-- [ ] [android-apk-installer-plugin] Native Android v2 Installer Plugin, Gradle Export & CD Pipeline: Author lightweight Java Godot v2 Android plugin under `android_plugins/spellrun_updater/` (`SpellRunUpdater` with `REQUEST_INSTALL_PACKAGES`, `FileProvider` scoped to `updates/`, install-permission check & Settings launcher, and `ACTION_VIEW` `content://` APK installer), enable `gradle_build/use_gradle_build=true` in `export_presets.cfg`, update `.github/workflows/cd.yml` with Android SDK setup and deterministic Gradle template overlay, and add automated plugin/manifest/preset verification tests *(PRD Feature 9, ADR-0006)*.
+- [x] [android-apk-installer-plugin] Native Android v2 Installer Plugin, Gradle Export & CD Pipeline: Author lightweight Java Godot v2 Android plugin under `android_plugins/spellrun_updater/` (`SpellRunUpdater` with `REQUEST_INSTALL_PACKAGES`, `FileProvider` scoped to `updates/`, install-permission check & Settings launcher, and `ACTION_VIEW` `content://` APK installer), enable `gradle_build/use_gradle_build=true` in `export_presets.cfg`, update `.github/workflows/cd.yml` with Android SDK setup and deterministic Gradle template overlay, and add automated plugin/manifest/preset verification tests *(PRD Feature 9, ADR-0006)*.

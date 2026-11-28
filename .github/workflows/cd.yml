@@ -80,12 +80,40 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: "platform-tools platforms;android-36 build-tools;36.1.0"
+
+      - name: Configure Godot 4.7 Android SDK settings
+        shell: bash
+        run: |
+          mkdir -p ~/.config/godot
+          uv run python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          lines = [
+              '[gd_resource type="EditorSettings" format=3]',
+              "",
+              "[resource]",
+              "export/android/android_sdk_path = " + json.dumps(os.environ["ANDROID_HOME"]),
+              "export/android/java_sdk_path = " + json.dumps(os.environ["JAVA_HOME"]),
+          ]
+          settings_path = Path.home() / ".config" / "godot" / "editor_settings-4.7.tres"
+          settings_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+          PY
+
       - name: Set up Godot 4.7.2 with Android export templates
         uses: chickensoft-games/setup-godot@v2
         with:
           version: 4.7.2
           use-dotnet: false
           include-templates: true
+
+      - name: Prepare Gradle Android build template & SpellRunUpdater plugin
+        run: uv run python android_plugins/spellrun_updater/prepare_gradle_build.py --project-root . --godot-version 4.7.2.stable
 
       - name: Import Godot project
         run: godot --headless --path . --import
@@ -140,6 +168,7 @@ jobs:
           fi
           KEYSTORE_PATH="${RUNNER_TEMP}/spellrun-release.keystore"
           printf '%s' "${ANDROID_KEYSTORE_BASE64}" | tr -d '[:space:]' | base64 --decode > "${KEYSTORE_PATH}"
+          chmod 600 "${KEYSTORE_PATH}"
           mkdir -p .godot
           KEYSTORE_PATH="${KEYSTORE_PATH}" uv run python - <<'PY'
           import json
@@ -155,6 +184,7 @@ jobs:
           ]
           Path(".godot/export_credentials.cfg").write_text("\n".join(lines) + "\n", encoding="utf-8")
           PY
+          chmod 600 .godot/export_credentials.cfg
 
       - name: Export signed Android release APK & checksum
         shell: bash
@@ -167,6 +197,24 @@ jobs:
             echo "Error: Expected APK build/android/spellrun-${RELEASE_TAG}.apk was not produced."
             exit 1
           fi
+          APK_FILE="build/android/spellrun-${RELEASE_TAG}.apk"
+          BUILD_TOOLS_DIR="${ANDROID_HOME}/build-tools/36.1.0"
+          "${BUILD_TOOLS_DIR}/apksigner" verify "${APK_FILE}"
+          "${BUILD_TOOLS_DIR}/aapt2" dump xmltree "${APK_FILE}" --file AndroidManifest.xml > merged_manifest.txt
+          grep -q "android.permission.REQUEST_INSTALL_PACKAGES" merged_manifest.txt
+          grep -q "com.emccooty.spellrun.updater.SpellRunUpdateFileProvider" merged_manifest.txt
+          grep -q "org.godotengine.plugin.v2.SpellRunUpdater" merged_manifest.txt
+          rm -f merged_manifest.txt
+          "${BUILD_TOOLS_DIR}/aapt2" dump resources "${APK_FILE}" | grep -q "xml/spellrun_updater_paths"
+          RELEASE_TAG="${RELEASE_TAG}" uv run python - <<'PY'
+          import os
+          import zipfile
+
+          apk_path = f"build/android/spellrun-{os.environ['RELEASE_TAG']}.apk"
+          with zipfile.ZipFile(apk_path, "r") as zf:
+              if "classes.dex" not in zf.namelist():
+                  raise SystemExit("Exported APK missing classes.dex")
+          PY
           (cd build/android && sha256sum "spellrun-${RELEASE_TAG}.apk" > "spellrun-${RELEASE_TAG}.apk.sha256")
 
       - name: Clean up ephemeral signing credentials
