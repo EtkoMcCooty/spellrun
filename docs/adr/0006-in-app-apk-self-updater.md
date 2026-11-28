@@ -34,5 +34,5 @@ Additionally, SpellRun adds a compact manual **"Updates"** button in the `HubScr
 
 ### Negative Consequences & Trade-offs
 * Switches Android exports in `export_presets.cfg` from legacy prebuilt templates to `gradle_build/use_gradle_build=true`, adding Android SDK (`platforms;android-36`, `build-tools`) provisioning and Gradle build time to `.github/workflows/cd.yml` and local APK builds.
-* Adds `android.permission.REQUEST_INSTALL_PACKAGES` and a `FileProvider` scoped strictly to `<files-path name="updates" path="updates/" />`; first-time updaters must toggle *"Allow from this source"* once in Android Settings.
+* Adds `android.permission.REQUEST_INSTALL_PACKAGES` and dedicated `SpellRunUpdateFileProvider` (`${applicationId}.updater.fileprovider`) scoped strictly to `updates/` via `<files-path name="updates_internal" path="updates/" />` and `<external-files-path name="updates_external" path="updates/" />`; first-time updaters must toggle *"Allow from this source"* once in Android Settings.
 * Requires one final manual sideload of `v1.2.0` onto devices running `v1.1.x` before in-app installation becomes active for subsequent releases.
