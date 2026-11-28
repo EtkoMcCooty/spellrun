@@ -2,7 +2,7 @@
 
 > **Project Tier:** Production  
 > **Target Ecosystem:** Godot Engine `4.7.2.stable` / GDScript 2.0 (2D, Android-first)  
-> **Last Updated:** 2026-11-26  
+> **Last Updated:** 2026-11-28  
 
 ---
 
@@ -59,11 +59,12 @@ res://
 │   │   ├── mage_stats.gd          # Pure Resource computing total stats from equipped gear
 │   │   ├── gear_item_resource.gd  # Typed GearItemResource (.tres contract)
 │   │   └── spell_resource.gd      # Typed SpellResource (.tres contract)
+│   ├── theme/                     # Shared light-blue & white arcane Godot Theme (arcane_theme.tres + StyleBoxFlat definitions) applied across HubScreen and its tabs
 │   └── juice/                     # Shared game-feel & safe-area helpers (hit-stop, camera trauma shake, squash/stretch, SafeAreaHelpers)
 ├── features/
-│   ├── hub/                       # Sanctuary Hub UI routing Stages, Gear Loadout, and Spell Fusion
+│   ├── hub/                       # Sanctuary Hub UI routing Stages, Gear, Spells, and Fusion tabs using shared arcane theme
 │   ├── player/                    # CharacterBody2D mage controller, jump/dodge, hurtbox, animations
-│   ├── combat_spells/             # Active spell slots, cooldowns, projectile/AoE spawning
+│   ├── combat_spells/             # Active spell slots, cooldowns, projectile/AoE spawning, and SpellLoadoutPanel (spell_loadout_panel.tscn/.gd) alongside SpellBook
 │   ├── spell_fusion/              # Fusion recipe registry, currency spending, fusion UI
 │   ├── gear_inventory/            # Wand/robe/hat slots, inventory catalogue, gear swap UI
 │   ├── stages/                    # Stage 1 & Stage 2 TileMapLayer scenes, enemy waves, transitions
@@ -110,6 +111,7 @@ All core RPG maths (`MageStats`, `GearItemResource`, `SpellResource`, `SpellFusi
   - `result_spell: SpellResource`
   - `currency_cost: int`
 - **Fusion Contract:** Order-independent lookup (`{a, b}` == `{b, a}`), validates player owns both ingredients, has sufficient currency, and has not already unlocked `result_spell` before deducting currency atomically.
+- **Spell Loadout UI Contract (`SpellLoadoutPanel`):** Reads unlocked and equipped spells from `SpellBook` (`MAX_ACTIVE_SLOTS = 2`), allows assigning any unlocked base or fused spell to Active Slot 0 or Slot 1 with clean swap/validation, and emits `GameEvents.spell_equipped` + `GameEvents.save_requested` without altering the `SaveProfile` v2 schema.
 
 ### 3.3 Local Offline Persistence (`user://save_data.json`)
 - Stored exclusively at `user://save_data.json` (never `res://`), enforced by `SaveManager.is_valid_user_path()` and bounded by `MAX_SAVE_FILE_BYTES = 1048576`.
@@ -126,6 +128,9 @@ All core RPG maths (`MageStats`, `GearItemResource`, `SpellResource`, `SpellFusi
   - Before overwriting a valid primary save via atomic `.tmp` rename, `SaveManager` rotates the prior valid primary file to `user://save_data.json.bak` (`_rotate_backup_if_valid()`); corrupted primary saves never overwrite a healthy `.bak`.
   - On load (`load_profile()` / `load_or_init_profile()`), corrupted, empty, oversized, or unsupported future-version (`v3+`) primary files recover automatically from `.bak`, falling back cleanly to a starter mage profile only when both primary and `.bak` are absent or invalid.
   - `delete_save()` removes primary, `.tmp`, `.bak`, and `.bak.tmp` cleanly.
+
+### 3.4 Shared UI Theme Contract
+- **`res://shared/theme/arcane_theme.tres`:** Shared Godot `Theme` implementing a bright light-blue and white arcane colour palette (frost-white card surfaces, sky/cerulean-blue accents, high-contrast deep-navy typography, rounded `StyleBoxFlat` cards/pills/buttons, clear active-tab state, and `>= 48x48px` touch targets) applied across `HubScreen` and all four Sanctuary Hub tabs (`Stages`, `Gear`, `Spells`, `Fusion`). In-stage `TouchHUD` and stage overlays remain scoped separately.
 
 ---
 

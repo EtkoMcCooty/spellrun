@@ -4,6 +4,8 @@ All notable user-facing changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- Added a dedicated Spells tab in the Sanctuary Hub so you can browse all unlocked base and fused spells, inspect their stats, and freely equip or swap them between your two active combat slots.
+
 ## [v1.0.0] - 2026-11-26
 
 - Added automatic save backup recovery to protect player progress if a save file is damaged, seamless upgrades for older save files, and custom SpellRun Android app icons and launch splash screen.

@@ -2,7 +2,7 @@
 
 > **Project Tier:** Production  
 > **Title:** SpellRun (2D Sidescrolling Mage RPG)  
-> **Last Updated:** 2026-11-26  
+> **Last Updated:** 2026-11-28  
 
 ---
 
@@ -62,6 +62,49 @@
   - [x] Save data writes exclusively to `user://` (never `res://`) using versioned JSON or Godot `ResourceSaver`/`ConfigFile`.
   - [x] Loading restores owned gear, equipped slots, currency, unlocked/fused spells, and stage unlock state across app restarts.
   - [x] Missing or corrupt save files fall back gracefully to a fresh starter profile without crashing.
+
+---
+
+## 3.5 Incremental Features (v1.1.0)
+
+### Feature 6: Spell Loadout & Active Spell Equipping
+- **Objective:** Allow players to browse all unlocked base and fused spells and assign any of them to Active Slot 1 or Active Slot 2 from a dedicated **Spells** tab in the Sanctuary Hub.
+- *As a mobile player, I want to view all of my unlocked spells (base and fused) and freely equip them into my active combat slots so that I can customise my mage's spell loadout before entering a stage.*
+- **Scope Note:** Keeps `MAX_ACTIVE_SLOTS = 2` (compatible with existing `SaveProfile` v2 and `TouchHUD`).
+- **Acceptance Criteria:**
+  ```gherkin
+  Feature: Spell Loadout & Active Spell Equipping
+    Scenario: Player equips any unlocked spell into an active slot
+      Given the player has unlocked base and/or fused spells in their SaveProfile
+      When the player selects an unlocked spell in the Spells tab and assigns it to Active Slot 1 or Slot 2
+      Then the active slot updates immediately with the spell's name, element, and stats
+      And the updated loadout persists to "user://save_data.json" and carries into Stage 1 and Stage 2 combat
+
+    Scenario: Duplicate or invalid spell assignment is handled cleanly
+      Given Spell A is already equipped in Slot 1
+      When the player assigns Spell A to Slot 2 or attempts to equip a locked spell
+      Then locked spells cannot be equipped
+      And slot assignment swaps cleanly or prevents duplicate slot corruption without errors
+  ```
+
+### Feature 7: Sanctuary Hub UI Overhaul (Light-Blue & White Arcane Theme)
+- **Objective:** Replace the unstyled prototype Sanctuary Hub look with a modern, cohesive, magical-yet-fun light-blue and white visual system and clear card-based navigation across all Hub tabs (`Stages`, `Gear`, `Spells`, `Fusion`).
+- *As a mobile player, I want a modern, polished Sanctuary Hub styled in a bright light-blue and white arcane palette with clear card-based navigation so that the game feels cohesive, magical, and effortless to navigate on touchscreens.*
+- **Out-of-Scope (Deferred):** In-stage `TouchHUD` and stage victory/defeat overlay restyling.
+- **Acceptance Criteria:**
+  ```gherkin
+  Feature: Sanctuary Hub UI Overhaul (Light-Blue & White Arcane Theme)
+    Scenario: Player navigates the redesigned Sanctuary Hub
+      Given the player launches SpellRun into the Sanctuary Hub on a landscape mobile viewport
+      When the hub renders
+      Then a shared light-blue and white arcane Theme styles the hub navigation, cards, badges, and buttons with clear active-tab indication and tactile feedback
+      And safe-area margins and >= 48x48px touch targets are preserved across "Stages", "Gear", "Spells", and "Fusion"
+
+    Scenario: Visual hierarchy remains legible on compact landscape viewports
+      Given a landscape Android screen with cutout safe-area insets
+      When switching between "Stages", "Gear", "Spells", and "Fusion"
+      Then all text maintains high contrast on frost-white and sky-blue surfaces with zero overlapping or clipped controls
+  ```
 
 ---
 

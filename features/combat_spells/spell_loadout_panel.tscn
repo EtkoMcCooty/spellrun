@@ -1,0 +1,125 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://features/combat_spells/spell_loadout_panel.gd" id="1_loadout"]
+
+[node name="SpellLoadoutPanel" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_loadout")
+
+[node name="SafeMargin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 24
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 24
+
+[node name="MainLayout" type="VBoxContainer" parent="SafeMargin"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="HeaderRow" type="HBoxContainer" parent="SafeMargin/MainLayout"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="TitleLabel" type="Label" parent="SafeMargin/MainLayout/HeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Spellbook & Active Loadout"
+autowrap_mode = 3
+
+[node name="UnlockedCountLabel" type="Label" parent="SafeMargin/MainLayout/HeaderRow"]
+layout_mode = 2
+text = "Unlocked: 0 / 0"
+horizontal_alignment = 2
+
+[node name="ActiveSlotsRow" type="HBoxContainer" parent="SafeMargin/MainLayout"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Slot0Button" type="Button" parent="SafeMargin/MainLayout/ActiveSlotsRow"]
+custom_minimum_size = Vector2(48, 48)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Slot 1: Empty"
+
+[node name="Slot1Button" type="Button" parent="SafeMargin/MainLayout/ActiveSlotsRow"]
+custom_minimum_size = Vector2(48, 48)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Slot 2: Empty"
+
+[node name="ContentColumns" type="HBoxContainer" parent="SafeMargin/MainLayout"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 20
+
+[node name="SpellListColumn" type="VBoxContainer" parent="SafeMargin/MainLayout/ContentColumns"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="SpellListHeader" type="Label" parent="SafeMargin/MainLayout/ContentColumns/SpellListColumn"]
+layout_mode = 2
+text = "All Spells"
+
+[node name="SpellListScroll" type="ScrollContainer" parent="SafeMargin/MainLayout/ContentColumns/SpellListColumn"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="SpellListContainer" type="VBoxContainer" parent="SafeMargin/MainLayout/ContentColumns/SpellListColumn/SpellListScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="DetailColumn" type="VBoxContainer" parent="SafeMargin/MainLayout/ContentColumns"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 12
+
+[node name="DetailNameLabel" type="Label" parent="SafeMargin/MainLayout/ContentColumns/DetailColumn"]
+layout_mode = 2
+text = "No Spell Selected"
+autowrap_mode = 3
+
+[node name="DetailMetaLabel" type="Label" parent="SafeMargin/MainLayout/ContentColumns/DetailColumn"]
+layout_mode = 2
+text = ""
+autowrap_mode = 3
+
+[node name="DetailStatsLabel" type="Label" parent="SafeMargin/MainLayout/ContentColumns/DetailColumn"]
+layout_mode = 2
+text = "Select a spell to inspect its stats and equip it."
+autowrap_mode = 3
+
+[node name="StatusLabel" type="Label" parent="SafeMargin/MainLayout/ContentColumns/DetailColumn"]
+layout_mode = 2
+text = ""
+autowrap_mode = 3
+
+[node name="EquipRow" type="HBoxContainer" parent="SafeMargin/MainLayout/ContentColumns/DetailColumn"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="EquipSlot0Button" type="Button" parent="SafeMargin/MainLayout/ContentColumns/DetailColumn/EquipRow"]
+custom_minimum_size = Vector2(48, 48)
+layout_mode = 2
+size_flags_horizontal = 3
+disabled = true
+text = "Equip Slot 1"
+
+[node name="EquipSlot1Button" type="Button" parent="SafeMargin/MainLayout/ContentColumns/DetailColumn/EquipRow"]
+custom_minimum_size = Vector2(48, 48)
+layout_mode = 2
+size_flags_horizontal = 3
+disabled = true
+text = "Equip Slot 2"

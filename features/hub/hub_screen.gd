@@ -20,6 +20,9 @@ var currency_label: Label = get_node("SafeMargin/MainLayout/HeaderRow/CurrencyLa
 @onready var gear_tab_button: Button = (
 	get_node("SafeMargin/MainLayout/HeaderRow/NavTabs/GearTabButton") as Button
 )
+@onready var spells_tab_button: Button = (
+	get_node("SafeMargin/MainLayout/HeaderRow/NavTabs/SpellsTabButton") as Button
+)
 @onready var fusion_tab_button: Button = (
 	get_node("SafeMargin/MainLayout/HeaderRow/NavTabs/FusionTabButton") as Button
 )
@@ -33,6 +36,8 @@ var summary_label: Label = get_node(STAGES_PANEL_PATH + "SummaryColumn/SummaryLa
 @onready var gear_panel: GearInventoryPanel = (
 	get_node(BODY_PATH + "GearInventoryPanel") as GearInventoryPanel
 )
+@onready
+var spells_panel: SpellLoadoutPanel = get_node(BODY_PATH + "SpellLoadoutPanel") as SpellLoadoutPanel
 @onready
 var fusion_panel: SpellFusionPanel = get_node(BODY_PATH + "SpellFusionPanel") as SpellFusionPanel
 
@@ -63,6 +68,9 @@ func hydrate_from_profile(profile_dict: Dictionary) -> void:
 	if is_instance_valid(gear_panel):
 		gear_panel.apply_save_dictionary(_last_profile)
 
+	if is_instance_valid(spells_panel):
+		spells_panel.apply_save_dictionary(_last_profile)
+
 	if is_instance_valid(fusion_panel):
 		fusion_panel.apply_save_dictionary(_last_profile)
 
@@ -74,6 +82,7 @@ func show_tab(tab_name: StringName) -> void:
 		return
 	var show_stages: bool = tab_name == &"stages"
 	var show_gear: bool = tab_name == &"gear"
+	var show_spells: bool = tab_name == &"spells"
 	var show_fusion: bool = tab_name == &"fusion"
 	if is_instance_valid(stages_panel):
 		stages_panel.visible = show_stages
@@ -81,6 +90,10 @@ func show_tab(tab_name: StringName) -> void:
 		gear_panel.visible = show_gear
 		if show_gear:
 			gear_panel.refresh_ui()
+	if is_instance_valid(spells_panel):
+		spells_panel.visible = show_spells
+		if show_spells:
+			spells_panel.refresh_ui()
 	if is_instance_valid(fusion_panel):
 		fusion_panel.visible = show_fusion
 	if show_stages:
@@ -142,9 +155,14 @@ func _compute_current_stats() -> MageStats:
 
 func _get_equipped_spell_names() -> Array[String]:
 	var names: Array[String] = []
-	if is_instance_valid(fusion_panel) and fusion_panel.spell_book != null:
+	var active_book: SpellBook = null
+	if is_instance_valid(spells_panel) and spells_panel.spell_book != null:
+		active_book = spells_panel.spell_book
+	elif is_instance_valid(fusion_panel) and fusion_panel.spell_book != null:
+		active_book = fusion_panel.spell_book
+	if active_book != null:
 		for slot_idx: int in range(SpellResource.MAX_ACTIVE_SLOTS):
-			var sp: SpellResource = fusion_panel.spell_book.get_equipped_spell(slot_idx)
+			var sp: SpellResource = active_book.get_equipped_spell(slot_idx)
 			if sp != null:
 				names.append(sp.display_name)
 		return names
@@ -180,6 +198,8 @@ func _control_bindings() -> Array[Array]:
 		bindings.append([stages_tab_button.pressed, show_tab.bind(&"stages")])
 	if is_instance_valid(gear_tab_button):
 		bindings.append([gear_tab_button.pressed, show_tab.bind(&"gear")])
+	if is_instance_valid(spells_tab_button):
+		bindings.append([spells_tab_button.pressed, show_tab.bind(&"spells")])
 	if is_instance_valid(fusion_tab_button):
 		bindings.append([fusion_tab_button.pressed, show_tab.bind(&"fusion")])
 	if is_instance_valid(stage_1_button):
@@ -304,11 +324,25 @@ func _on_spell_fused(result_spell: SpellResource, _currency_spent: int) -> void:
 	_refresh_header_and_stages()
 
 
-func _on_spell_equipped(_slot_index: int, _spell: SpellResource) -> void:
-	if is_instance_valid(fusion_panel) and fusion_panel.spell_book != null:
+func _on_spell_equipped(slot_index: int, spell: SpellResource) -> void:
+	if (
+		spell != null
+		and spell.is_valid()
+		and is_instance_valid(fusion_panel)
+		and fusion_panel.spell_book != null
+	):
+		fusion_panel.spell_book.register_spell(spell)
+		fusion_panel.spell_book.unlock_spell(spell.id)
+		fusion_panel.spell_book.equip_spell_to_slot(slot_index, spell.id)
+	var active_book: SpellBook = null
+	if is_instance_valid(spells_panel) and spells_panel.spell_book != null:
+		active_book = spells_panel.spell_book
+	elif is_instance_valid(fusion_panel) and fusion_panel.spell_book != null:
+		active_book = fusion_panel.spell_book
+	if active_book != null:
 		var equipped_ids: Array[String] = []
 		for idx: int in range(SpellResource.MAX_ACTIVE_SLOTS):
-			var sp: SpellResource = fusion_panel.spell_book.get_equipped_spell(idx)
+			var sp: SpellResource = active_book.get_equipped_spell(idx)
 			if sp != null:
 				equipped_ids.append(String(sp.id))
 		_last_profile["equipped_spell_ids"] = equipped_ids
