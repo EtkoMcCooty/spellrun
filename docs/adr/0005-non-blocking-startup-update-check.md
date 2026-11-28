@@ -1,6 +1,6 @@
 # [ADR-0005] Non-Blocking Startup Update Check via Public GitHub Releases API
 
-* **Status:** Accepted
+* **Status:** Accepted (amended by [ADR-0006](0006-in-app-apk-self-updater.md) for in-app APK installation)
 * **Date:** 2026-11-28
 * **Deciders:** Project Owner, Antigravity SDLC (`sdlc-new-feature`)
 

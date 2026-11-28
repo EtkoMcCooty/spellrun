@@ -104,6 +104,12 @@ layout_mode = 2
 theme_type_variation = &"TabButton"
 text = "Fusion"
 
+[node name="UpdatesButton" type="Button" parent="SafeMargin/MainLayout/HeaderCard/HeaderRow"]
+custom_minimum_size = Vector2(96, 48)
+layout_mode = 2
+theme_type_variation = &"TabButton"
+text = "Updates"
+
 [node name="BodyStack" type="Control" parent="SafeMargin/MainLayout"]
 layout_mode = 2
 size_flags_vertical = 3

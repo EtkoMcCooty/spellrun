@@ -70,6 +70,22 @@ text = "A new version of SpellRun is ready to download."
 horizontal_alignment = 1
 autowrap_mode = 3
 
+[node name="StatusLabel" type="Label" parent="SafeMargin/CenterHolder/DialogCard/CardMargin/CardBody"]
+visible = false
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+text = ""
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="DownloadProgressBar" type="ProgressBar" parent="SafeMargin/CenterHolder/DialogCard/CardMargin/CardBody"]
+visible = false
+custom_minimum_size = Vector2(0, 24)
+layout_mode = 2
+max_value = 100.0
+value = 0.0
+show_percentage = true
+
 [node name="ActionsRow" type="HBoxContainer" parent="SafeMargin/CenterHolder/DialogCard/CardMargin/CardBody"]
 layout_mode = 2
 theme_override_constants/separation = 14
