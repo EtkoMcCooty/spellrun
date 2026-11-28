@@ -4,6 +4,8 @@ All notable user-facing changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [v1.2.0] - 2026-11-28
+
 - Added full in-app Android updates: SpellRun now downloads and verifies new versions directly inside the app and launches Android's in-place installer without opening a browser or losing your save data.
 - Added an Updates button in the Sanctuary Hub header so you can check whether you are on the latest version or start an update at any time.
 
