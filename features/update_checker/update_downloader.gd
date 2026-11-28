@@ -36,6 +36,25 @@ var _final_apk_path: String = ""
 var _last_reported_bytes: int = -1
 
 
+static func is_valid_updates_dir(dir_path: String) -> bool:
+	var cleaned: String = dir_path.strip_edges().trim_suffix("/")
+	if cleaned.is_empty() or dir_path != dir_path.strip_edges():
+		return false
+	if (
+		cleaned.contains("..")
+		or cleaned.contains("\\")
+		or cleaned.contains("\n")
+		or cleaned.contains("\r")
+		or cleaned.contains("\t")
+		or cleaned.contains(" ")
+	):
+		return false
+	if not cleaned.begins_with("user://"):
+		return false
+	var subdir: String = cleaned.substr("user://".length())
+	return not subdir.is_empty()
+
+
 static func is_allowed_download_url(url: String) -> bool:
 	if url.is_empty() or url != url.strip_edges():
 		return false
@@ -61,6 +80,9 @@ static func is_safe_apk_filename(file_name: String) -> bool:
 		or file_name.contains("..")
 		or file_name.contains(":")
 		or file_name.contains(" ")
+		or file_name.contains("\n")
+		or file_name.contains("\r")
+		or file_name.contains("\t")
 	):
 		return false
 	return file_name.to_lower().ends_with(".apk") and file_name.length() > 4
@@ -114,9 +136,15 @@ static func compute_file_sha256(file_path: String) -> String:
 	while not file.eof_reached():
 		var chunk: PackedByteArray = file.get_buffer(HASH_CHUNK_BYTES)
 		if chunk.is_empty():
+			if file.get_error() != OK and file.get_error() != ERR_FILE_EOF:
+				file.close()
+				return ""
 			break
 		ctx.update(chunk)
+	var read_err: Error = file.get_error()
 	file.close()
+	if read_err != OK and read_err != ERR_FILE_EOF:
+		return ""
 	return ctx.finish().hex_encode().to_lower()
 
 
@@ -126,8 +154,19 @@ static func verify_apk_checksum(
 	updates_root: String = UPDATES_DIR,
 	max_bytes: int = MAX_APK_BYTES,
 ) -> Dictionary:
+	if not is_valid_updates_dir(updates_root):
+		return {
+			"ok": false,
+			"code": "invalid_path",
+			"message": "Configured updates directory is invalid.",
+		}
 	var normalised_root: String = updates_root.strip_edges().trim_suffix("/") + "/"
-	if apk_path.is_empty() or apk_path.contains("..") or not apk_path.begins_with(normalised_root):
+	if (
+		apk_path.is_empty()
+		or apk_path.contains("..")
+		or apk_path.contains("\\")
+		or not apk_path.begins_with(normalised_root)
+	):
 		return {
 			"ok": false,
 			"code": "invalid_path",
@@ -175,7 +214,7 @@ static func verify_apk_checksum(
 static func cleanup_stale_updates(
 	target_dir: String = UPDATES_DIR, keep_filename: String = ""
 ) -> int:
-	if target_dir.is_empty() or not DirAccess.dir_exists_absolute(target_dir):
+	if not is_valid_updates_dir(target_dir) or not DirAccess.dir_exists_absolute(target_dir):
 		return 0
 	var dir: DirAccess = DirAccess.open(target_dir)
 	if dir == null:
@@ -254,6 +293,10 @@ func start_download(update_info: Dictionary) -> bool:
 		download_failed.emit(
 			"invalid_update_info", "Update download links failed security validation."
 		)
+		return false
+
+	if not is_valid_updates_dir(updates_dir):
+		download_failed.emit("storage_error", "Local update directory configuration is invalid.")
 		return false
 
 	var base_dir: String = updates_dir.strip_edges().trim_suffix("/")

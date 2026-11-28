@@ -9,9 +9,9 @@ signal check_completed(outcome: Dictionary)
 
 const RELEASE_API_URL: String = "https://api.github.com/repos/EtkoMcCooty/spellrun/releases/latest"
 const ALLOWED_URL_PREFIX: String = "https://github.com/EtkoMcCooty/spellrun/"
-const ALLOWED_DOWNLOAD_PREFIX: String = "https://github.com/EtkoMcCooty/spellrun/releases/download/"
 const DEFAULT_APP_VERSION: String = "1.0.0"
 const REQUEST_TIMEOUT_SEC: float = 5.0
+const MAX_API_RESPONSE_BYTES: int = 1048576
 
 var _has_checked: bool = false
 var _is_checking: bool = false
@@ -75,19 +75,7 @@ static func is_allowed_release_url(url: String) -> bool:
 
 
 static func is_allowed_download_url(url: String) -> bool:
-	if url.is_empty() or url != url.strip_edges():
-		return false
-	if (
-		url.contains("\n")
-		or url.contains("\r")
-		or url.contains("\t")
-		or url.contains(" ")
-		or url.contains("..")
-	):
-		return false
-	return (
-		url.begins_with(ALLOWED_DOWNLOAD_PREFIX) and url.length() > ALLOWED_DOWNLOAD_PREFIX.length()
-	)
+	return UpdateDownloader.is_allowed_download_url(url)
 
 
 static func evaluate_release_payload(raw_text: String, current_ver: String) -> Dictionary:
@@ -124,10 +112,11 @@ static func evaluate_release_payload(raw_text: String, current_ver: String) -> D
 	var apk_size: int = int(asset_info.get("apk_size_bytes", 0))
 	var sha_url: String = String(asset_info.get("sha256_download_url", ""))
 	var can_install_in_app: bool = (
-		not apk_url.is_empty()
-		and not apk_name.is_empty()
-		and not sha_url.is_empty()
+		UpdateDownloader.is_allowed_download_url(apk_url)
+		and UpdateDownloader.is_safe_apk_filename(apk_name)
+		and UpdateDownloader.is_allowed_download_url(sha_url)
 		and apk_size >= 0
+		and apk_size <= UpdateDownloader.MAX_APK_BYTES
 	)
 
 	return {
@@ -168,17 +157,6 @@ static func _normalise_version_label(raw_ver: String) -> String:
 	return raw_ver.strip_edges()
 
 
-static func _is_flat_asset_name(asset_name: String) -> bool:
-	if asset_name.is_empty() or asset_name != asset_name.strip_edges():
-		return false
-	return (
-		not asset_name.contains("/")
-		and not asset_name.contains("\\")
-		and not asset_name.contains("..")
-		and not asset_name.contains(" ")
-	)
-
-
 static func _extract_release_assets(raw_assets: Variant) -> Dictionary:
 	var result: Dictionary = {
 		"apk_download_url": "",
@@ -190,32 +168,33 @@ static func _extract_release_assets(raw_assets: Variant) -> Dictionary:
 		return result
 
 	var sha_by_name: Dictionary[String, String] = {}
-	var first_sha_url: String = ""
 	for entry: Variant in raw_assets as Array:
 		if not (entry is Dictionary):
 			continue
 		var asset: Dictionary = entry as Dictionary
 		var asset_name: String = String(asset.get("name", "")).strip_edges()
 		var dl_url: String = String(asset.get("browser_download_url", "")).strip_edges()
-		if not _is_flat_asset_name(asset_name) or not is_allowed_download_url(dl_url):
+		if not is_allowed_download_url(dl_url):
+			continue
+		if asset_name.contains("/") or asset_name.contains("\\") or asset_name.contains(".."):
 			continue
 		var lower_name: String = asset_name.to_lower()
-		if lower_name.ends_with(".apk") and String(result["apk_download_url"]).is_empty():
+		var asset_size: int = maxi(int(asset.get("size", 0)), 0)
+		if (
+			UpdateDownloader.is_safe_apk_filename(asset_name)
+			and asset_size <= UpdateDownloader.MAX_APK_BYTES
+			and String(result["apk_download_url"]).is_empty()
+		):
 			result["apk_download_url"] = dl_url
 			result["apk_asset_name"] = asset_name
-			result["apk_size_bytes"] = maxi(int(asset.get("size", 0)), 0)
-		elif lower_name.ends_with(".apk.sha256"):
+			result["apk_size_bytes"] = asset_size
+		elif lower_name.ends_with(".apk.sha256") and not asset_name.contains(" "):
 			sha_by_name[asset_name] = dl_url
-			if first_sha_url.is_empty():
-				first_sha_url = dl_url
 
 	var chosen_apk_name: String = String(result["apk_asset_name"])
 	if not chosen_apk_name.is_empty():
 		var expected_sha_name: String = "%s.sha256" % chosen_apk_name
-		if sha_by_name.has(expected_sha_name):
-			result["sha256_download_url"] = sha_by_name[expected_sha_name]
-		else:
-			result["sha256_download_url"] = first_sha_url
+		result["sha256_download_url"] = sha_by_name.get(expected_sha_name, "")
 	return result
 
 
@@ -225,6 +204,8 @@ func _exit_tree() -> void:
 
 func check_for_updates(force_in_headless: bool = false, is_manual: bool = false) -> void:
 	if _is_checking:
+		if is_manual:
+			_active_is_manual = true
 		return
 	if not is_manual and _has_checked:
 		return
@@ -248,6 +229,7 @@ func check_for_updates(force_in_headless: bool = false, is_manual: bool = false)
 	var req := HTTPRequest.new()
 	req.name = "ReleaseCheckHTTPRequest"
 	req.timeout = REQUEST_TIMEOUT_SEC
+	req.body_size_limit = MAX_API_RESPONSE_BYTES
 	req.use_threads = false
 	add_child(req)
 	_http_request = req

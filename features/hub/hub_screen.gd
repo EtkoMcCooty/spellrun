@@ -251,6 +251,7 @@ func _control_bindings() -> Array[Array]:
 	if is_instance_valid(update_dialog):
 		bindings.append([update_dialog.dismissed, _on_update_dialog_closed])
 		bindings.append([update_dialog.update_requested, _on_update_dialog_url_opened])
+		bindings.append([update_dialog.install_launched, _on_update_dialog_install_launched])
 		bindings.append([update_dialog.manual_check_requested, _on_dialog_manual_check_requested])
 	return bindings
 
@@ -392,6 +393,10 @@ func _on_update_dialog_closed() -> void:
 
 
 func _on_update_dialog_url_opened(_url: String) -> void:
+	update_prompt_dismissed.emit()
+
+
+func _on_update_dialog_install_launched(_apk_path: String) -> void:
 	update_prompt_dismissed.emit()
 
 

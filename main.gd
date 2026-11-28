@@ -21,6 +21,7 @@ var _route_factories: Dictionary[StringName, Callable] = {}
 var _transition_seq: int = 0
 var _pending_update_info: Dictionary = {}
 var _update_prompt_dismissed: bool = false
+var _manual_check_pending: bool = false
 
 @onready var scene_container: Node2D = $SceneContainer
 
@@ -232,6 +233,9 @@ func _on_update_check_completed(outcome: Dictionary) -> void:
 	var status: String = String(outcome.get("status", ""))
 	if not is_manual:
 		return
+	if not _manual_check_pending:
+		return
+	_manual_check_pending = false
 	var active: Node = get_active_scene()
 	if active == null or current_route != Route.HUB:
 		return
@@ -246,6 +250,7 @@ func _on_update_check_completed(outcome: Dictionary) -> void:
 
 
 func _on_manual_update_check_requested() -> void:
+	_manual_check_pending = true
 	if is_instance_valid(update_checker):
 		update_checker.check_for_updates(false, true)
 
@@ -259,5 +264,6 @@ func _try_present_update_prompt() -> void:
 
 
 func _on_update_prompt_dismissed() -> void:
+	_manual_check_pending = false
 	_update_prompt_dismissed = true
 	_pending_update_info.clear()

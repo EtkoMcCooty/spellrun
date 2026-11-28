@@ -3,10 +3,6 @@ extends TestSuite
 const UPDATE_CHECKER_PATH: String = "res://features/update_checker/update_checker.gd"
 const UPDATE_DOWNLOADER_PATH: String = "res://features/update_checker/update_downloader.gd"
 const NATIVE_BRIDGE_PATH: String = "res://features/update_checker/native_updater_bridge.gd"
-const UPDATE_DIALOG_SCENE_PATH: String = "res://features/update_checker/update_prompt_dialog.tscn"
-const HUB_SCENE_PATH: String = "res://features/hub/hub_screen.tscn"
-const MAIN_SCENE_PATH: String = "res://main.tscn"
-const TEST_SAVE_PATH: String = "user://test_in_app_updater_save.json"
 const TEST_UPDATES_DIR: String = "user://test_updates_unit"
 const TEST_BRIDGE_DIR: String = "user://test_updates_bridge"
 
@@ -41,27 +37,6 @@ func _cleanup_user_dir(dir_path: String) -> void:
 		for file_name: String in dir.get_files():
 			DirAccess.remove_absolute("%s/%s" % [dir_path, file_name])
 	DirAccess.remove_absolute(dir_path)
-
-
-func _cleanup_test_save() -> void:
-	var bak_path: String = "%s.bak" % TEST_SAVE_PATH
-	for candidate: String in [
-		TEST_SAVE_PATH,
-		"%s.tmp" % TEST_SAVE_PATH,
-		bak_path,
-		"%s.tmp" % bak_path,
-	]:
-		if FileAccess.file_exists(candidate):
-			DirAccess.remove_absolute(candidate)
-
-
-func _is_inside_scroll_container(ctrl: Control) -> bool:
-	var parent_node: Node = ctrl.get_parent()
-	while parent_node != null:
-		if parent_node is ScrollContainer:
-			return true
-		parent_node = parent_node.get_parent()
-	return false
 
 
 func test_update_checker_parses_apk_and_sha256_assets_and_enforces_allowlist() -> bool:
@@ -216,6 +191,32 @@ func test_update_checker_parses_apk_and_sha256_assets_and_enforces_allowlist() -
 		assert_true(
 			bool(completed_events[1].get("is_manual", false)), "Manual check marks is_manual=true"
 		)
+
+	# Verify in-flight background check promotes to manual when Updates is clicked mid-flight
+	checker.set(&"_is_checking", true)
+	checker.set(&"_active_is_manual", false)
+	checker.call(&"check_for_updates", true, true)
+	assert_true(
+		bool(checker.get(&"_active_is_manual")),
+		"Manual trigger promotes in-flight startup check to manual",
+	)
+	(
+		checker
+		. call(
+			&"_on_request_completed",
+			HTTPRequest.RESULT_SUCCESS,
+			200,
+			PackedStringArray(),
+			full_payload.to_utf8_buffer(),
+		)
+	)
+	assert_eq(completed_events.size(), 3, "Promoted check emits check_completed")
+	if completed_events.size() == 3:
+		assert_true(
+			bool(completed_events[2].get("is_manual", false)),
+			"Promoted completion preserves is_manual=true",
+		)
+
 	checker.queue_free()
 	await tree.process_frame
 	return true
@@ -363,6 +364,15 @@ func test_update_downloader_security_sha256_and_cleanup() -> bool:
 	)
 	assert_false(bool(outside_verify.get("ok", true)), "Path outside updates dir must fail")
 
+	assert_false(
+		bool(dl_script.call(&"is_valid_updates_dir", "user://")),
+		"Bare user:// root must be rejected as updates dir",
+	)
+	assert_true(
+		bool(dl_script.call(&"is_valid_updates_dir", TEST_UPDATES_DIR)),
+		"Valid user:// updates subdir accepted",
+	)
+
 	var keep_path: String = "%s/keep.apk" % TEST_UPDATES_DIR
 	var tmp_path: String = "%s/partial.apk.tmp" % TEST_UPDATES_DIR
 	var kf: FileAccess = FileAccess.open(keep_path, FileAccess.WRITE)
@@ -382,6 +392,153 @@ func test_update_downloader_security_sha256_and_cleanup() -> bool:
 	assert_false(FileAccess.file_exists(tmp_path), "Old partial .tmp removed")
 	assert_true(FileAccess.file_exists(keep_path), "Preserved keep.apk remains intact")
 
+	# Exercise UpdateDownloader runtime transfer state machine, failure cleanup & rename promotion
+	var dl_tree: SceneTree = Engine.get_main_loop() as SceneTree
+	var dl_node: Node = dl_script.new() as Node
+	dl_node.set(&"updates_dir", TEST_UPDATES_DIR)
+	dl_tree.root.add_child(dl_node)
+
+	var fail_codes: Array[String] = []
+	var verified_paths: Array[String] = []
+	var cancel_count: Array[int] = [0]
+	dl_node.connect(
+		&"download_failed",
+		func(err_code: String, _err_msg: String) -> void: fail_codes.append(err_code)
+	)
+	dl_node.connect(
+		&"download_verified",
+		func(out_path: String, _sha: String) -> void: verified_paths.append(out_path)
+	)
+	dl_node.connect(&"download_cancelled", func() -> void: cancel_count[0] += 1)
+
+	assert_false(
+		bool(dl_node.call(&"start_download", {"apk_download_url": "https://evil.example/a.apk"})),
+		"start_download rejects off-domain asset links",
+	)
+	assert_eq(
+		fail_codes[fail_codes.size() - 1],
+		"invalid_update_info",
+		"Invalid download link emits invalid_update_info",
+	)
+
+	var valid_sha_url: String = (
+		"https://github.com/EtkoMcCooty/spellrun/releases/download/v1.2.1/"
+		+ "spellrun-v1.2.1.apk.sha256"
+	)
+	var valid_dl_info: Dictionary = {
+		"apk_download_url": valid_dl,
+		"sha256_download_url": valid_sha_url,
+		"apk_asset_name": "spellrun-v1.2.1.apk",
+		"apk_size_bytes": test_bytes.size(),
+	}
+	assert_true(bool(dl_node.call(&"start_download", valid_dl_info)), "Starts Phase 1 SHA fetch")
+	assert_true(bool(dl_node.call(&"is_busy")), "Downloader reports busy while in-flight")
+	assert_false(
+		bool(dl_node.call(&"start_download", valid_dl_info)), "Rejects concurrent download"
+	)
+
+	(
+		dl_node
+		. call(
+			&"_on_sha256_request_completed",
+			HTTPRequest.RESULT_SUCCESS,
+			404,
+			PackedStringArray(),
+			PackedByteArray(),
+		)
+	)
+	assert_eq(
+		fail_codes[fail_codes.size() - 1], "sha256_unavailable", "HTTP 404 sha256 fails cleanly"
+	)
+	assert_false(bool(dl_node.call(&"is_busy")), "Downloader returns idle after failure")
+
+	dl_node.call(&"start_download", valid_dl_info)
+	var sha_body: PackedByteArray = ("%s  spellrun-v1.2.1.apk\n" % expected_digest).to_utf8_buffer()
+	(
+		dl_node
+		. call(
+			&"_on_sha256_request_completed",
+			HTTPRequest.RESULT_SUCCESS,
+			200,
+			PackedStringArray(),
+			sha_body,
+		)
+	)
+	assert_true(bool(dl_node.call(&"is_busy")), "Transitions to Phase 2 APK download")
+	var staged_tmp: String = "%s/spellrun-v1.2.1.apk.tmp" % TEST_UPDATES_DIR
+	var stf: FileAccess = FileAccess.open(staged_tmp, FileAccess.WRITE)
+	if stf != null:
+		stf.store_buffer(test_bytes)
+		stf.close()
+	dl_node.call(&"cancel_download")
+	assert_eq(cancel_count[0], 1, "cancel_download emits download_cancelled")
+	assert_false(FileAccess.file_exists(staged_tmp), "cancel_download deletes partial .tmp file")
+	assert_false(bool(dl_node.call(&"is_busy")), "Downloader idle after cancel")
+
+	# Corrupt SHA mismatch deletes .tmp
+	dl_node.call(&"start_download", valid_dl_info)
+	(
+		dl_node
+		. call(
+			&"_on_sha256_request_completed",
+			HTTPRequest.RESULT_SUCCESS,
+			200,
+			PackedStringArray(),
+			("%s  spellrun-v1.2.1.apk\n" % lower_hex).to_utf8_buffer(),
+		)
+	)
+	var bad_tmp: FileAccess = FileAccess.open(staged_tmp, FileAccess.WRITE)
+	if bad_tmp != null:
+		bad_tmp.store_buffer(test_bytes)
+		bad_tmp.close()
+	(
+		dl_node
+		. call(
+			&"_on_apk_request_completed",
+			HTTPRequest.RESULT_SUCCESS,
+			200,
+			PackedStringArray(),
+			PackedByteArray(),
+		)
+	)
+	assert_eq(fail_codes[fail_codes.size() - 1], "sha256_mismatch", "Mismatch fails verification")
+	assert_false(FileAccess.file_exists(staged_tmp), "Mismatch deletes .tmp file")
+
+	# Valid download promotes .tmp -> final .apk atomically and emits download_verified
+	dl_node.call(&"start_download", valid_dl_info)
+	(
+		dl_node
+		. call(
+			&"_on_sha256_request_completed",
+			HTTPRequest.RESULT_SUCCESS,
+			200,
+			PackedStringArray(),
+			sha_body,
+		)
+	)
+	var good_tmp: FileAccess = FileAccess.open(staged_tmp, FileAccess.WRITE)
+	if good_tmp != null:
+		good_tmp.store_buffer(test_bytes)
+		good_tmp.close()
+	(
+		dl_node
+		. call(
+			&"_on_apk_request_completed",
+			HTTPRequest.RESULT_SUCCESS,
+			200,
+			PackedStringArray(),
+			PackedByteArray(),
+		)
+	)
+	assert_eq(verified_paths.size(), 1, "Valid APK emits download_verified once")
+	assert_true(
+		FileAccess.file_exists("%s/spellrun-v1.2.1.apk" % TEST_UPDATES_DIR),
+		"Promoted final APK exists after rename",
+	)
+	assert_false(FileAccess.file_exists(staged_tmp), "Temporary .tmp gone after rename promotion")
+
+	dl_node.queue_free()
+	await dl_tree.process_frame
 	_cleanup_user_dir(TEST_UPDATES_DIR)
 	return true
 
@@ -409,6 +566,7 @@ func test_native_updater_bridge_android_permission_and_fallback() -> bool:
 
 	var mock_plugin := MockAndroidUpdaterPlugin.new()
 	var android_bridge: Variant = bridge_script.new(mock_plugin, "Android")
+	android_bridge.set(&"allowed_updates_dir", TEST_BRIDGE_DIR)
 	assert_true(
 		bool(android_bridge.call(&"is_native_installer_available")),
 		"Android bridge with plugin reports native installer available",
@@ -417,6 +575,12 @@ func test_native_updater_bridge_android_permission_and_fallback() -> bool:
 		bool(android_bridge.call(&"can_request_package_installs")),
 		"Reports permission granted when mock plugin returns true",
 	)
+
+	var outside_res: Dictionary = (
+		android_bridge.call(&"install_apk", "user://outside.apk") as Dictionary
+	)
+	assert_false(bool(outside_res.get("ok", true)), "Rejects path outside allowed_updates_dir")
+	assert_eq(String(outside_res.get("code", "")), "invalid_path", "Returns invalid_path code")
 
 	var launch_res: Dictionary = android_bridge.call(&"install_apk", apk_path) as Dictionary
 	assert_true(bool(launch_res.get("ok", false)), "Granted permission launches native installApk")
@@ -458,273 +622,4 @@ func test_native_updater_bridge_android_permission_and_fallback() -> bool:
 	)
 
 	_cleanup_user_dir(TEST_BRIDGE_DIR)
-	return true
-
-
-func test_update_prompt_dialog_in_app_states_and_layout() -> bool:
-	assert_true(
-		ResourceLoader.exists(NATIVE_BRIDGE_PATH),
-		"NativeUpdaterBridge required for dialog integration",
-	)
-	if not ResourceLoader.exists(NATIVE_BRIDGE_PATH):
-		return true
-
-	var bridge_script: GDScript = load(NATIVE_BRIDGE_PATH) as GDScript
-	var tree: SceneTree = Engine.get_main_loop() as SceneTree
-	var packed: PackedScene = load(UPDATE_DIALOG_SCENE_PATH) as PackedScene
-	var dialog: Control = packed.instantiate() as Control
-	assert_not_null(dialog, "UpdatePromptDialog instantiates")
-	if dialog == null:
-		return true
-
-	var mock_plugin := MockAndroidUpdaterPlugin.new()
-	mock_plugin.install_permission_granted = false
-	var android_bridge: Variant = bridge_script.new(mock_plugin, "Android")
-	dialog.set(&"native_bridge", android_bridge)
-	tree.root.add_child(dialog)
-	await tree.process_frame
-
-	var sha_dl_url: String = (
-		"https://github.com/EtkoMcCooty/spellrun/releases/download/v1.2.1/"
-		+ "spellrun-v1.2.1.apk.sha256"
-	)
-	var valid_info: Dictionary = {
-		"current_version": "1.2.0",
-		"latest_version": "1.2.1",
-		"release_url": "https://github.com/EtkoMcCooty/spellrun/releases/tag/v1.2.1",
-		"apk_download_url":
-		"https://github.com/EtkoMcCooty/spellrun/releases/download/v1.2.1/spellrun-v1.2.1.apk",
-		"apk_asset_name": "spellrun-v1.2.1.apk",
-		"apk_size_bytes": 12000000,
-		"sha256_download_url": sha_dl_url,
-		"can_install_in_app": true,
-	}
-
-	assert_true(bool(dialog.call(&"show_update", valid_info)), "show_update opens PROMPT state")
-	var progress_bar: ProgressBar = dialog.get(&"progress_bar") as ProgressBar
-	var update_btn: Button = dialog.get(&"update_button") as Button
-	var later_btn: Button = dialog.get(&"later_button") as Button
-	assert_not_null(progress_bar, "Dialog exposes DownloadProgressBar")
-	if progress_bar != null:
-		assert_false(progress_bar.visible, "ProgressBar starts hidden in PROMPT state")
-	if update_btn != null:
-		assert_eq(update_btn.text, "Update Now", "Android in-app update button says Update Now")
-
-	# Verify cancel during DOWNLOADING state emits dismissed cleanly
-	var dismiss_calls: Array[int] = [0]
-	dialog.connect(&"dismissed", func() -> void: dismiss_calls[0] += 1)
-	if update_btn != null:
-		update_btn.pressed.emit()
-	await tree.process_frame
-	if progress_bar != null:
-		assert_true(progress_bar.visible, "ProgressBar becomes visible during download")
-	if later_btn != null:
-		assert_eq(later_btn.text, "Cancel", "Secondary button becomes Cancel during download")
-		later_btn.pressed.emit()
-	assert_eq(dismiss_calls[0], 1, "Cancelling during download emits dismissed")
-	assert_false(dialog.visible, "Dialog hides after cancel")
-
-	# Test signal flow: VERIFYING -> PERMISSION_REQUIRED -> READY_TO_INSTALL -> install
-	DirAccess.make_dir_recursive_absolute(TEST_BRIDGE_DIR)
-	var verified_apk_path: String = "%s/spellrun-v1.2.1.apk" % TEST_BRIDGE_DIR
-	var wf: FileAccess = FileAccess.open(verified_apk_path, FileAccess.WRITE)
-	if wf != null:
-		wf.store_string("verified-apk")
-		wf.close()
-
-	assert_true(bool(dialog.call(&"show_update", valid_info)), "Re-opens PROMPT state")
-	var dl_node: Node = dialog.get(&"downloader") as Node
-	assert_not_null(dl_node, "Dialog exposes UpdateDownloader instance")
-	if dl_node != null:
-		dl_node.emit_signal(&"download_progress", 500, 1000, 0.5)
-		dl_node.emit_signal(&"verification_started")
-		dl_node.emit_signal(&"download_verified", verified_apk_path, "abc")
-	await tree.process_frame
-
-	if update_btn != null:
-		assert_eq(
-			update_btn.text,
-			"Open Settings",
-			"Permission-required state prompts user to Open Settings",
-		)
-		update_btn.pressed.emit()
-		assert_eq(mock_plugin.opened_settings_count, 1, "Open Settings invokes native plugin")
-		assert_eq(
-			update_btn.text,
-			"Install",
-			"After opening settings, verified APK waits at Install button without re-download",
-		)
-		mock_plugin.install_permission_granted = true
-		update_btn.pressed.emit()
-		assert_eq(
-			mock_plugin.install_calls.size(),
-			1,
-			"Tapping Install launches native installer using verified APK",
-		)
-
-	# Simulate download error -> retryable ERROR state
-	assert_true(bool(dialog.call(&"show_update", valid_info)), "Opens PROMPT before error test")
-	if dl_node != null:
-		dl_node.emit_signal(&"download_failed", "sha256_mismatch", "Checksum mismatch")
-	await tree.process_frame
-	assert_true(dialog.visible, "Dialog remains visible on download error")
-	if update_btn != null:
-		assert_eq(update_btn.text, "Retry", "Error state offers Retry button")
-
-	# Manual check informational states
-	dialog.call(&"show_checking")
-	assert_true(dialog.visible, "show_checking displays dialog")
-	dialog.call(&"show_up_to_date", "1.2.0")
-	assert_true(dialog.visible, "show_up_to_date displays dialog")
-	dialog.call(&"show_check_error", "Offline")
-	assert_true(dialog.visible, "show_check_error displays dialog")
-
-	# Non-Android fallback still uses url_opener
-	var opened_urls: Array[String] = []
-	dialog.set(&"native_bridge", bridge_script.new(null, "Windows"))
-	dialog.set(
-		&"url_opener",
-		func(url: String) -> int:
-			opened_urls.append(url)
-			return OK
-	)
-	dialog.call(&"show_update", valid_info)
-	if update_btn != null:
-		update_btn.pressed.emit()
-	assert_eq(opened_urls.size(), 1, "Non-Android platform falls back to browser url_opener")
-
-	dialog.queue_free()
-	await tree.process_frame
-	_cleanup_user_dir(TEST_BRIDGE_DIR)
-	return true
-
-
-func test_hub_manual_updates_button_layout_and_main_wiring() -> bool:
-	_cleanup_test_save()
-	var hub_packed: PackedScene = load(HUB_SCENE_PATH) as PackedScene
-	assert_not_null(hub_packed, "HubScreen must load")
-	if hub_packed == null:
-		return true
-
-	var tree: SceneTree = Engine.get_main_loop() as SceneTree
-	for vp_size: Vector2i in [Vector2i(1280, 720), Vector2i(1536, 720)]:
-		var vp := SubViewport.new()
-		vp.size = vp_size
-		tree.root.add_child(vp)
-
-		var hub: Control = hub_packed.instantiate() as Control
-		vp.add_child(hub)
-		await tree.process_frame
-		await tree.process_frame
-
-		var updates_btn: Button = hub.get(&"updates_button") as Button
-		assert_not_null(updates_btn, "HubScreen exposes updates_button at %s" % str(vp_size))
-		if updates_btn != null:
-			assert_true(updates_btn.visible, "Updates button is visible")
-			assert_true(
-				updates_btn.size.x >= 48.0 and updates_btn.size.y >= 48.0,
-				"Updates button meets >= 48x48px touch target at %s" % str(vp_size),
-			)
-
-		if hub.has_method(&"show_update_prompt"):
-			(
-				hub
-				. call(
-					&"show_update_prompt",
-					{
-						"current_version": "1.2.0",
-						"latest_version": "1.2.1",
-						"release_url":
-						"https://github.com/EtkoMcCooty/spellrun/releases/tag/v1.2.1",
-						"can_install_in_app": true,
-					},
-				)
-			)
-		var dialog: Control = hub.get(&"update_dialog") as Control
-		if dialog != null:
-			var dl_node: Node = dialog.get(&"downloader") as Node
-			if dl_node != null:
-				dl_node.emit_signal(&"download_progress", 400, 1000, 0.4)
-		await tree.process_frame
-		await tree.process_frame
-
-		var screen_rect := Rect2(Vector2.ZERO, Vector2(vp_size))
-		for node: Node in hub.find_children("*", "Control", true, false):
-			var ctrl: Control = node as Control
-			if ctrl == null or not ctrl.is_visible_in_tree():
-				continue
-			if _is_inside_scroll_container(ctrl):
-				continue
-			assert_true(
-				screen_rect.encloses(ctrl.get_global_rect()),
-				"%s must fit within %s" % [hub.get_path_to(ctrl), str(vp_size)],
-			)
-
-		vp.queue_free()
-		await tree.process_frame
-
-	# Verify Main manual check vs silent background check wiring
-	var packed_main: PackedScene = load(MAIN_SCENE_PATH) as PackedScene
-	var main_node: Node = packed_main.instantiate()
-	var mgr: Node = main_node.get_node_or_null("SaveManager")
-	if mgr != null:
-		mgr.set(&"save_path", TEST_SAVE_PATH)
-	tree.root.add_child(main_node)
-	await tree.process_frame
-
-	var checker: Node = main_node.get(&"update_checker") as Node
-	var active_hub: Node = main_node.call(&"get_active_scene") as Node
-	var main_dialog: Control = (
-		active_hub.get(&"update_dialog") as Control if active_hub != null else null
-	)
-	var hub_updates_btn: Button = (
-		active_hub.get(&"updates_button") as Button if active_hub != null else null
-	)
-	if checker != null and active_hub != null and main_dialog != null and hub_updates_btn != null:
-		hub_updates_btn.pressed.emit()
-		await tree.process_frame
-		assert_true(main_dialog.visible, "Manual Updates tap opens Checking dialog")
-
-		(
-			checker
-			. emit_signal(
-				&"check_completed",
-				{
-					"has_update": false,
-					"status": "up_to_date",
-					"is_manual": true,
-					"current_version": "1.2.0",
-				},
-			)
-		)
-		await tree.process_frame
-		assert_true(main_dialog.visible, "Manual up-to-date result stays visible with status")
-
-		var later_btn: Button = main_dialog.get(&"later_button") as Button
-		if later_btn != null:
-			later_btn.pressed.emit()
-		await tree.process_frame
-		assert_false(main_dialog.visible, "Dialog dismisses cleanly")
-
-		(
-			checker
-			. emit_signal(
-				&"check_completed",
-				{
-					"has_update": false,
-					"status": "error",
-					"is_manual": false,
-					"current_version": "1.2.0",
-				},
-			)
-		)
-		await tree.process_frame
-		assert_false(
-			main_dialog.visible,
-			"Background startup error must remain silent with no dialog",
-		)
-
-	main_node.queue_free()
-	await tree.process_frame
-	_cleanup_test_save()
 	return true

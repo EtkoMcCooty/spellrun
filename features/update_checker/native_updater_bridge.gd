@@ -5,6 +5,8 @@ extends RefCounted
 
 const PLUGIN_SINGLETON_NAME: String = "SpellRunUpdater"
 
+var allowed_updates_dir: String = UpdateDownloader.UPDATES_DIR
+
 var _plugin_override: Object = null
 var _os_name_override: String = ""
 
@@ -50,37 +52,14 @@ func open_install_permission_settings() -> bool:
 
 
 func install_apk(apk_path: String) -> Dictionary:
-	if not is_native_installer_available():
-		return {
-			"ok": false,
-			"code": "unavailable",
-			"message": "In-app installation is only available on Android.",
-			"global_path": "",
-		}
 	var cleaned_path: String = apk_path.strip_edges()
-	if cleaned_path.is_empty() or not FileAccess.file_exists(cleaned_path):
-		return {
-			"ok": false,
-			"code": "missing_file",
-			"message": "The verified update package could not be found.",
-			"global_path": "",
-		}
-	if not can_request_package_installs():
-		return {
-			"ok": false,
-			"code": "permission_required",
-			"message": "Permission to install app updates is required.",
-			"global_path": "",
-		}
+	var validation_err: Dictionary = _validate_install_target(cleaned_path)
+	if not validation_err.is_empty():
+		return validation_err
 
 	var plugin: Object = get_native_plugin()
 	if plugin == null or not plugin.has_method(&"installApk"):
-		return {
-			"ok": false,
-			"code": "unavailable",
-			"message": "Android installer plugin is unavailable.",
-			"global_path": "",
-		}
+		return _build_result(false, "unavailable", "Android installer plugin is unavailable.", "")
 
 	var global_path: String = (
 		ProjectSettings.globalize_path(cleaned_path)
@@ -89,15 +68,46 @@ func install_apk(apk_path: String) -> Dictionary:
 	)
 	var launched: bool = bool(plugin.call(&"installApk", global_path))
 	if launched:
-		return {
-			"ok": true,
-			"code": "launched",
-			"message": "Opening the Android update installer.",
-			"global_path": global_path,
-		}
+		return _build_result(true, "launched", "Opening the Android update installer.", global_path)
+	return _build_result(
+		false, "install_failed", "Could not open the Android update installer.", global_path
+	)
+
+
+func _validate_install_target(cleaned_path: String) -> Dictionary:
+	if not is_native_installer_available():
+		return _build_result(
+			false, "unavailable", "In-app installation is only available on Android.", ""
+		)
+	var normalised_root: String = allowed_updates_dir.strip_edges().trim_suffix("/") + "/"
+	if (
+		not UpdateDownloader.is_valid_updates_dir(allowed_updates_dir)
+		or cleaned_path.contains("..")
+		or cleaned_path.contains("\\")
+		or not cleaned_path.begins_with(normalised_root)
+		or not UpdateDownloader.is_safe_apk_filename(cleaned_path.get_file())
+	):
+		return _build_result(
+			false,
+			"invalid_path",
+			"Update package path lies outside permitted updates storage.",
+			"",
+		)
+	if not FileAccess.file_exists(cleaned_path):
+		return _build_result(
+			false, "missing_file", "The verified update package could not be found.", ""
+		)
+	if not can_request_package_installs():
+		return _build_result(
+			false, "permission_required", "Permission to install app updates is required.", ""
+		)
+	return {}
+
+
+func _build_result(ok: bool, code: String, message: String, global_path: String) -> Dictionary:
 	return {
-		"ok": false,
-		"code": "install_failed",
-		"message": "Could not open the Android update installer.",
+		"ok": ok,
+		"code": code,
+		"message": message,
 		"global_path": global_path,
 	}
