@@ -4,6 +4,7 @@ extends Control
 ## Landscape Sanctuary Hub hosting stage selection, gear loadout, spell loadout, and fusion.
 
 signal update_prompt_dismissed
+signal manual_update_check_requested
 
 const MIN_EDGE_MARGIN: int = 24
 const HEADER_ROW_PATH: String = "SafeMargin/MainLayout/HeaderCard/HeaderRow/"
@@ -25,6 +26,7 @@ var stages_tab_button: Button = get_node(HEADER_ROW_PATH + "NavTabs/StagesTabBut
 var spells_tab_button: Button = get_node(HEADER_ROW_PATH + "NavTabs/SpellsTabButton") as Button
 @onready
 var fusion_tab_button: Button = get_node(HEADER_ROW_PATH + "NavTabs/FusionTabButton") as Button
+@onready var updates_button: Button = get_node_or_null(HEADER_ROW_PATH + "UpdatesButton") as Button
 @onready var stages_panel: Control = get_node(BODY_PATH + "StagesPanel") as Control
 @onready var stage_1_button: Button = (
 	get_node(STAGES_PANEL_PATH + "StagesCard/StagesColumn/Stage1Button") as Button
@@ -130,6 +132,21 @@ func show_update_prompt(update_info: Dictionary) -> bool:
 	return update_dialog.show_update(update_info)
 
 
+func show_update_checking() -> void:
+	if is_instance_valid(update_dialog):
+		update_dialog.show_checking()
+
+
+func show_update_up_to_date(current_ver: String) -> void:
+	if is_instance_valid(update_dialog):
+		update_dialog.show_up_to_date(current_ver)
+
+
+func show_update_error(message: String = "") -> void:
+	if is_instance_valid(update_dialog):
+		update_dialog.show_check_error(message)
+
+
 func dismiss_update_prompt() -> void:
 	if is_instance_valid(update_dialog):
 		update_dialog.dismiss()
@@ -229,9 +246,12 @@ func _control_bindings() -> Array[Array]:
 		bindings.append([stage_1_button.pressed, _on_stage_pressed.bind(1)])
 	if is_instance_valid(stage_2_button):
 		bindings.append([stage_2_button.pressed, _on_stage_pressed.bind(2)])
+	if is_instance_valid(updates_button):
+		bindings.append([updates_button.pressed, _on_updates_button_pressed])
 	if is_instance_valid(update_dialog):
 		bindings.append([update_dialog.dismissed, _on_update_dialog_closed])
 		bindings.append([update_dialog.update_requested, _on_update_dialog_url_opened])
+		bindings.append([update_dialog.manual_check_requested, _on_dialog_manual_check_requested])
 	return bindings
 
 
@@ -373,6 +393,16 @@ func _on_update_dialog_closed() -> void:
 
 func _on_update_dialog_url_opened(_url: String) -> void:
 	update_prompt_dismissed.emit()
+
+
+func _on_updates_button_pressed() -> void:
+	_pop_button(updates_button)
+	show_update_checking()
+	manual_update_check_requested.emit()
+
+
+func _on_dialog_manual_check_requested() -> void:
+	manual_update_check_requested.emit()
 
 
 func _on_save_loaded(profile: Dictionary) -> void:

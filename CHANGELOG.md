@@ -4,6 +4,9 @@ All notable user-facing changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- Added in-app update downloading with live progress, automatic integrity verification, permission guidance, and in-place installer handoff so updates stay inside SpellRun without switching to a browser.
+- Added an Updates button in the Sanctuary Hub header so you can check whether you are on the latest version or start an update at any time.
+
 ## [v1.1.1] - 2026-11-28
 
 - hotfix: Made Arcane Nova and Storm Lance unlockable by clearing Stage 1 and Stage 2, ensuring every spell and fusion recipe can be unlocked through gameplay.

@@ -29,6 +29,7 @@ func _ready() -> void:
 	_connect_events()
 	save_manager = _ensure_save_manager()
 	update_checker = _ensure_update_checker()
+	UpdateDownloader.cleanup_stale_updates()
 	_register_default_routes()
 	if is_instance_valid(save_manager):
 		save_manager.load_or_init_profile()
@@ -42,6 +43,8 @@ func _exit_tree() -> void:
 	if is_instance_valid(update_checker):
 		if update_checker.update_available.is_connected(_on_update_available):
 			update_checker.update_available.disconnect(_on_update_available)
+		if update_checker.check_completed.is_connected(_on_update_check_completed):
+			update_checker.check_completed.disconnect(_on_update_check_completed)
 
 
 func register_route(route_key: StringName, factory: Callable) -> void:
@@ -121,6 +124,8 @@ func _ensure_update_checker() -> UpdateChecker:
 		add_child(checker)
 	if not checker.update_available.is_connected(_on_update_available):
 		checker.update_available.connect(_on_update_available)
+	if not checker.check_completed.is_connected(_on_update_check_completed):
+		checker.check_completed.connect(_on_update_check_completed)
 	return checker
 
 
@@ -195,6 +200,10 @@ func _transition_to(route: Route, stage_id: int, scene_instance: Node) -> Node:
 		var sig := Signal(scene_instance, &"update_prompt_dismissed")
 		if not sig.is_connected(_on_update_prompt_dismissed):
 			sig.connect(_on_update_prompt_dismissed)
+	if route == Route.HUB and scene_instance.has_signal(&"manual_update_check_requested"):
+		var manual_sig := Signal(scene_instance, &"manual_update_check_requested")
+		if not manual_sig.is_connected(_on_manual_update_check_requested):
+			manual_sig.connect(_on_manual_update_check_requested)
 	container.add_child(scene_instance)
 	if route == Route.HUB:
 		_try_present_update_prompt()
@@ -210,10 +219,35 @@ func _on_stage_requested(stage_id: int) -> void:
 
 
 func _on_update_available(update_info: Dictionary) -> void:
+	if bool(update_info.get("is_manual", false)):
+		return
 	if _update_prompt_dismissed:
 		return
 	_pending_update_info = update_info.duplicate(true)
 	_try_present_update_prompt()
+
+
+func _on_update_check_completed(outcome: Dictionary) -> void:
+	var is_manual: bool = bool(outcome.get("is_manual", false))
+	var status: String = String(outcome.get("status", ""))
+	if not is_manual:
+		return
+	var active: Node = get_active_scene()
+	if active == null or current_route != Route.HUB:
+		return
+	if status == "update_available" and active.has_method(&"show_update_prompt"):
+		_update_prompt_dismissed = false
+		_pending_update_info = outcome.duplicate(true)
+		active.call(&"show_update_prompt", _pending_update_info)
+	elif status == "up_to_date" and active.has_method(&"show_update_up_to_date"):
+		active.call(&"show_update_up_to_date", String(outcome.get("current_version", "")))
+	elif active.has_method(&"show_update_error"):
+		active.call(&"show_update_error", "")
+
+
+func _on_manual_update_check_requested() -> void:
+	if is_instance_valid(update_checker):
+		update_checker.check_for_updates(false, true)
 
 
 func _try_present_update_prompt() -> void:
