@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://features/combat_spells/spell_loadout_panel.gd" id="1_loadout"]
+[ext_resource type="Theme" path="res://shared/theme/arcane_theme.tres" id="2_theme"]
 
 [node name="SpellLoadoutPanel" type="Control"]
 layout_mode = 3
@@ -9,6 +10,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+theme = ExtResource("2_theme")
 script = ExtResource("1_loadout")
 
 [node name="SafeMargin" type="MarginContainer" parent="."]
@@ -27,18 +29,28 @@ theme_override_constants/margin_bottom = 24
 layout_mode = 2
 theme_override_constants/separation = 14
 
-[node name="HeaderRow" type="HBoxContainer" parent="SafeMargin/MainLayout"]
+[node name="HeaderCard" type="PanelContainer" parent="SafeMargin/MainLayout"]
+layout_mode = 2
+theme_type_variation = &"HeaderCard"
+
+[node name="HeaderRow" type="HBoxContainer" parent="SafeMargin/MainLayout/HeaderCard"]
 layout_mode = 2
 theme_override_constants/separation = 16
 
-[node name="TitleLabel" type="Label" parent="SafeMargin/MainLayout/HeaderRow"]
+[node name="TitleLabel" type="Label" parent="SafeMargin/MainLayout/HeaderCard/HeaderRow"]
 layout_mode = 2
 size_flags_horizontal = 3
+theme_type_variation = &"HeadingLabel"
 text = "Spellbook & Active Loadout"
 autowrap_mode = 3
 
-[node name="UnlockedCountLabel" type="Label" parent="SafeMargin/MainLayout/HeaderRow"]
+[node name="UnlockedBadge" type="PanelContainer" parent="SafeMargin/MainLayout/HeaderCard/HeaderRow"]
 layout_mode = 2
+theme_type_variation = &"CurrencyBadge"
+
+[node name="UnlockedCountLabel" type="Label" parent="SafeMargin/MainLayout/HeaderCard/HeaderRow/UnlockedBadge"]
+layout_mode = 2
+theme_type_variation = &"BadgeLabel"
 text = "Unlocked: 0 / 0"
 horizontal_alignment = 2
 
@@ -70,6 +82,7 @@ theme_override_constants/separation = 8
 
 [node name="SpellListHeader" type="Label" parent="SafeMargin/MainLayout/ContentColumns/SpellListColumn"]
 layout_mode = 2
+theme_type_variation = &"SubheadingLabel"
 text = "All Spells"
 
 [node name="SpellListScroll" type="ScrollContainer" parent="SafeMargin/MainLayout/ContentColumns/SpellListColumn"]
@@ -81,45 +94,55 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 8
 
-[node name="DetailColumn" type="VBoxContainer" parent="SafeMargin/MainLayout/ContentColumns"]
+[node name="DetailCard" type="PanelContainer" parent="SafeMargin/MainLayout/ContentColumns"]
 layout_mode = 2
 size_flags_horizontal = 3
+theme_type_variation = &"ArcaneCard"
+
+[node name="DetailColumn" type="VBoxContainer" parent="SafeMargin/MainLayout/ContentColumns/DetailCard"]
+layout_mode = 2
 theme_override_constants/separation = 12
 
-[node name="DetailNameLabel" type="Label" parent="SafeMargin/MainLayout/ContentColumns/DetailColumn"]
+[node name="DetailNameLabel" type="Label" parent="SafeMargin/MainLayout/ContentColumns/DetailCard/DetailColumn"]
 layout_mode = 2
+theme_type_variation = &"HeadingLabel"
 text = "No Spell Selected"
 autowrap_mode = 3
 
-[node name="DetailMetaLabel" type="Label" parent="SafeMargin/MainLayout/ContentColumns/DetailColumn"]
+[node name="DetailMetaLabel" type="Label" parent="SafeMargin/MainLayout/ContentColumns/DetailCard/DetailColumn"]
 layout_mode = 2
+theme_type_variation = &"SubheadingLabel"
 text = ""
 autowrap_mode = 3
 
-[node name="DetailStatsLabel" type="Label" parent="SafeMargin/MainLayout/ContentColumns/DetailColumn"]
+[node name="DetailStatsLabel" type="Label" parent="SafeMargin/MainLayout/ContentColumns/DetailCard/DetailColumn"]
 layout_mode = 2
 text = "Select a spell to inspect its stats and equip it."
 autowrap_mode = 3
 
-[node name="StatusLabel" type="Label" parent="SafeMargin/MainLayout/ContentColumns/DetailColumn"]
+[node name="StatusLabel" type="Label" parent="SafeMargin/MainLayout/ContentColumns/DetailCard/DetailColumn"]
 layout_mode = 2
+size_flags_vertical = 3
+theme_type_variation = &"MutedLabel"
 text = ""
 autowrap_mode = 3
 
-[node name="EquipRow" type="HBoxContainer" parent="SafeMargin/MainLayout/ContentColumns/DetailColumn"]
+[node name="EquipRow" type="HBoxContainer" parent="SafeMargin/MainLayout/ContentColumns/DetailCard/DetailColumn"]
 layout_mode = 2
 theme_override_constants/separation = 12
 
-[node name="EquipSlot0Button" type="Button" parent="SafeMargin/MainLayout/ContentColumns/DetailColumn/EquipRow"]
+[node name="EquipSlot0Button" type="Button" parent="SafeMargin/MainLayout/ContentColumns/DetailCard/DetailColumn/EquipRow"]
 custom_minimum_size = Vector2(48, 48)
 layout_mode = 2
 size_flags_horizontal = 3
+theme_type_variation = &"PrimaryButton"
 disabled = true
 text = "Equip Slot 1"
 
-[node name="EquipSlot1Button" type="Button" parent="SafeMargin/MainLayout/ContentColumns/DetailColumn/EquipRow"]
+[node name="EquipSlot1Button" type="Button" parent="SafeMargin/MainLayout/ContentColumns/DetailCard/DetailColumn/EquipRow"]
 custom_minimum_size = Vector2(48, 48)
 layout_mode = 2
 size_flags_horizontal = 3
+theme_type_variation = &"PrimaryButton"
 disabled = true
 text = "Equip Slot 2"

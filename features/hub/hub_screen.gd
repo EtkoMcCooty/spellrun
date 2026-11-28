@@ -6,35 +6,35 @@ extends Control
 signal update_prompt_dismissed
 
 const MIN_EDGE_MARGIN: int = 24
+const HEADER_ROW_PATH: String = "SafeMargin/MainLayout/HeaderCard/HeaderRow/"
 const BODY_PATH: String = "SafeMargin/MainLayout/BodyStack/"
 const STAGES_PANEL_PATH: String = BODY_PATH + "StagesPanel/"
 
 var _last_profile: Dictionary = {}
 var _has_initial_profile: bool = false
 var _bound_viewport: Viewport = null
+var _button_tweens: Dictionary[int, Tween] = {}
 
 @onready var safe_margin: MarginContainer = get_node("SafeMargin") as MarginContainer
 @onready
-var currency_label: Label = get_node("SafeMargin/MainLayout/HeaderRow/CurrencyLabel") as Label
-@onready var stages_tab_button: Button = (
-	get_node("SafeMargin/MainLayout/HeaderRow/NavTabs/StagesTabButton") as Button
-)
-@onready var gear_tab_button: Button = (
-	get_node("SafeMargin/MainLayout/HeaderRow/NavTabs/GearTabButton") as Button
-)
-@onready var spells_tab_button: Button = (
-	get_node("SafeMargin/MainLayout/HeaderRow/NavTabs/SpellsTabButton") as Button
-)
-@onready var fusion_tab_button: Button = (
-	get_node("SafeMargin/MainLayout/HeaderRow/NavTabs/FusionTabButton") as Button
-)
+var currency_label: Label = get_node(HEADER_ROW_PATH + "CurrencyBadge/CurrencyLabel") as Label
+@onready
+var stages_tab_button: Button = get_node(HEADER_ROW_PATH + "NavTabs/StagesTabButton") as Button
+@onready var gear_tab_button: Button = get_node(HEADER_ROW_PATH + "NavTabs/GearTabButton") as Button
+@onready
+var spells_tab_button: Button = get_node(HEADER_ROW_PATH + "NavTabs/SpellsTabButton") as Button
+@onready
+var fusion_tab_button: Button = get_node(HEADER_ROW_PATH + "NavTabs/FusionTabButton") as Button
 @onready var stages_panel: Control = get_node(BODY_PATH + "StagesPanel") as Control
-@onready
-var stage_1_button: Button = get_node(STAGES_PANEL_PATH + "StagesColumn/Stage1Button") as Button
-@onready
-var stage_2_button: Button = get_node(STAGES_PANEL_PATH + "StagesColumn/Stage2Button") as Button
-@onready
-var summary_label: Label = get_node(STAGES_PANEL_PATH + "SummaryColumn/SummaryLabel") as Label
+@onready var stage_1_button: Button = (
+	get_node(STAGES_PANEL_PATH + "StagesCard/StagesColumn/Stage1Button") as Button
+)
+@onready var stage_2_button: Button = (
+	get_node(STAGES_PANEL_PATH + "StagesCard/StagesColumn/Stage2Button") as Button
+)
+@onready var summary_label: Label = (
+	get_node(STAGES_PANEL_PATH + "SummaryCard/SummaryColumn/SummaryLabel") as Label
+)
 @onready var gear_panel: GearInventoryPanel = (
 	get_node(BODY_PATH + "GearInventoryPanel") as GearInventoryPanel
 )
@@ -60,6 +60,7 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	_disconnect_controls()
 	_disconnect_events()
+	_cleanup_button_tweens()
 
 
 func hydrate_from_profile(profile_dict: Dictionary) -> void:
@@ -88,6 +89,7 @@ func show_tab(tab_name: StringName) -> void:
 	var show_gear: bool = tab_name == &"gear"
 	var show_spells: bool = tab_name == &"spells"
 	var show_fusion: bool = tab_name == &"fusion"
+	_update_tab_visual_states(tab_name)
 	if is_instance_valid(stages_panel):
 		stages_panel.visible = show_stages
 	if is_instance_valid(gear_panel):
@@ -302,9 +304,61 @@ func _get_event_bus() -> Node:
 
 
 func _on_stage_pressed(stage_id: int) -> void:
+	_pop_button(stage_1_button if stage_id == 1 else stage_2_button)
 	var bus: Node = _get_event_bus()
 	if bus != null and bus.has_signal(&"stage_requested"):
 		Signal(bus, &"stage_requested").emit(stage_id)
+
+
+func _update_tab_visual_states(active_tab: StringName) -> void:
+	var tab_map: Dictionary[StringName, Button] = {
+		&"stages": stages_tab_button,
+		&"gear": gear_tab_button,
+		&"spells": spells_tab_button,
+		&"fusion": fusion_tab_button,
+	}
+	for key: StringName in tab_map:
+		var btn: Button = tab_map[key]
+		if not is_instance_valid(btn):
+			continue
+		var is_active: bool = key == active_tab
+		btn.theme_type_variation = &"TabButtonActive" if is_active else &"TabButton"
+		if is_active:
+			_pop_button(btn)
+
+
+func _pop_button(btn: Control) -> void:
+	if not is_instance_valid(btn) or not btn.is_inside_tree():
+		return
+	var btn_id: int = btn.get_instance_id()
+	var prev_tw: Tween = _button_tweens.get(btn_id, null)
+	if prev_tw != null and prev_tw.is_valid():
+		prev_tw.kill()
+	btn.offset_transform_enabled = true
+	btn.offset_transform_pivot_ratio = Vector2(0.5, 0.5)
+	btn.offset_transform_scale = Vector2(1.06, 0.94)
+	var tw: Tween = btn.create_tween()
+	tw.set_ignore_time_scale(true)
+	(
+		tw
+		. tween_property(btn, "offset_transform_scale", Vector2.ONE, 0.12)
+		. set_trans(Tween.TRANS_BACK)
+		. set_ease(Tween.EASE_OUT)
+	)
+	tw.finished.connect(func() -> void: _button_tweens.erase(btn_id), CONNECT_ONE_SHOT)
+	_button_tweens[btn_id] = tw
+
+
+func _cleanup_button_tweens() -> void:
+	for btn_id: int in _button_tweens:
+		var tw: Tween = _button_tweens[btn_id]
+		if tw != null and tw.is_valid():
+			tw.kill()
+		if is_instance_id_valid(btn_id):
+			var obj: Object = instance_from_id(btn_id)
+			if obj is Control and is_instance_valid(obj):
+				(obj as Control).offset_transform_scale = Vector2.ONE
+	_button_tweens.clear()
 
 
 func _on_update_dialog_closed() -> void:

@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://features/gear_inventory/gear_inventory_panel.gd" id="1_panel"]
 [ext_resource type="Texture2D" path="res://assets/sprites/gear_icons_sheet.png" id="2_icons"]
+[ext_resource type="Theme" path="res://shared/theme/arcane_theme.tres" id="3_theme"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_preview"]
 resource_local_to_scene = true
@@ -15,6 +16,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+theme = ExtResource("3_theme")
 script = ExtResource("1_panel")
 
 [node name="SafeMargin" type="MarginContainer" parent="."]
@@ -33,18 +35,27 @@ theme_override_constants/margin_bottom = 24
 layout_mode = 2
 theme_override_constants/separation = 16
 
-[node name="HeaderRow" type="HBoxContainer" parent="SafeMargin/MainLayout"]
+[node name="HeaderCard" type="PanelContainer" parent="SafeMargin/MainLayout"]
+layout_mode = 2
+theme_type_variation = &"HeaderCard"
+
+[node name="HeaderRow" type="HBoxContainer" parent="SafeMargin/MainLayout/HeaderCard"]
 layout_mode = 2
 theme_override_constants/separation = 16
 
-[node name="TitleLabel" type="Label" parent="SafeMargin/MainLayout/HeaderRow"]
+[node name="TitleLabel" type="Label" parent="SafeMargin/MainLayout/HeaderCard/HeaderRow"]
 layout_mode = 2
 size_flags_horizontal = 3
+theme_type_variation = &"HeadingLabel"
 text = "Gear Loadout & Buildcraft"
 autowrap_mode = 3
 
-[node name="GearIconRect" type="TextureRect" parent="SafeMargin/MainLayout/HeaderRow"]
-custom_minimum_size = Vector2(64, 64)
+[node name="IconFrame" type="PanelContainer" parent="SafeMargin/MainLayout/HeaderCard/HeaderRow"]
+layout_mode = 2
+theme_type_variation = &"CurrencyBadge"
+
+[node name="GearIconRect" type="TextureRect" parent="SafeMargin/MainLayout/HeaderCard/HeaderRow/IconFrame"]
+custom_minimum_size = Vector2(56, 56)
 layout_mode = 2
 texture = SubResource("AtlasTexture_preview")
 stretch_mode = 5
@@ -54,33 +65,42 @@ layout_mode = 2
 size_flags_vertical = 3
 theme_override_constants/separation = 16
 
-[node name="SlotsColumn" type="VBoxContainer" parent="SafeMargin/MainLayout/ContentColumns"]
+[node name="SlotsCard" type="PanelContainer" parent="SafeMargin/MainLayout/ContentColumns"]
 layout_mode = 2
 size_flags_horizontal = 3
+theme_type_variation = &"ArcaneCard"
+
+[node name="SlotsColumn" type="VBoxContainer" parent="SafeMargin/MainLayout/ContentColumns/SlotsCard"]
+layout_mode = 2
 theme_override_constants/separation = 12
 
-[node name="WeaponSlotButton" type="Button" parent="SafeMargin/MainLayout/ContentColumns/SlotsColumn"]
-custom_minimum_size = Vector2(0, 56)
+[node name="SlotsHeaderLabel" type="Label" parent="SafeMargin/MainLayout/ContentColumns/SlotsCard/SlotsColumn"]
+layout_mode = 2
+theme_type_variation = &"SubheadingLabel"
+text = "Equipment Slots"
+
+[node name="WeaponSlotButton" type="Button" parent="SafeMargin/MainLayout/ContentColumns/SlotsCard/SlotsColumn"]
+custom_minimum_size = Vector2(0, 52)
 layout_mode = 2
 text = "Wand / Staff"
 clip_text = true
 text_overrun_behavior = 3
 
-[node name="RobeSlotButton" type="Button" parent="SafeMargin/MainLayout/ContentColumns/SlotsColumn"]
-custom_minimum_size = Vector2(0, 56)
+[node name="RobeSlotButton" type="Button" parent="SafeMargin/MainLayout/ContentColumns/SlotsCard/SlotsColumn"]
+custom_minimum_size = Vector2(0, 52)
 layout_mode = 2
 text = "Robe"
 clip_text = true
 text_overrun_behavior = 3
 
-[node name="HatSlotButton" type="Button" parent="SafeMargin/MainLayout/ContentColumns/SlotsColumn"]
-custom_minimum_size = Vector2(0, 56)
+[node name="HatSlotButton" type="Button" parent="SafeMargin/MainLayout/ContentColumns/SlotsCard/SlotsColumn"]
+custom_minimum_size = Vector2(0, 52)
 layout_mode = 2
 text = "Hat"
 clip_text = true
 text_overrun_behavior = 3
 
-[node name="UnequipSlotButton" type="Button" parent="SafeMargin/MainLayout/ContentColumns/SlotsColumn"]
+[node name="UnequipSlotButton" type="Button" parent="SafeMargin/MainLayout/ContentColumns/SlotsCard/SlotsColumn"]
 custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
 text = "Unequip Slot"
@@ -95,6 +115,7 @@ theme_override_constants/separation = 10
 
 [node name="SlotHeaderLabel" type="Label" parent="SafeMargin/MainLayout/ContentColumns/ItemsColumn"]
 layout_mode = 2
+theme_type_variation = &"SubheadingLabel"
 text = "Wand / Staff (Owned)"
 autowrap_mode = 3
 
@@ -109,44 +130,51 @@ size_flags_horizontal = 3
 theme_override_constants/separation = 8
 
 [node name="EquipSelectedButton" type="Button" parent="SafeMargin/MainLayout/ContentColumns/ItemsColumn"]
-custom_minimum_size = Vector2(0, 56)
+custom_minimum_size = Vector2(0, 52)
 layout_mode = 2
+theme_type_variation = &"PrimaryButton"
 text = "Equip Selected"
 clip_text = true
 text_overrun_behavior = 3
 
-[node name="StatsColumn" type="VBoxContainer" parent="SafeMargin/MainLayout/ContentColumns"]
+[node name="StatsCard" type="PanelContainer" parent="SafeMargin/MainLayout/ContentColumns"]
 layout_mode = 2
 size_flags_horizontal = 3
+theme_type_variation = &"ArcaneCard"
+
+[node name="StatsColumn" type="VBoxContainer" parent="SafeMargin/MainLayout/ContentColumns/StatsCard"]
+layout_mode = 2
 theme_override_constants/separation = 10
 
-[node name="StatsHeaderLabel" type="Label" parent="SafeMargin/MainLayout/ContentColumns/StatsColumn"]
+[node name="StatsHeaderLabel" type="Label" parent="SafeMargin/MainLayout/ContentColumns/StatsCard/StatsColumn"]
 layout_mode = 2
+theme_type_variation = &"SubheadingLabel"
 text = "Mage Stats"
 autowrap_mode = 3
 
-[node name="HealthStatLabel" type="Label" parent="SafeMargin/MainLayout/ContentColumns/StatsColumn"]
+[node name="HealthStatLabel" type="Label" parent="SafeMargin/MainLayout/ContentColumns/StatsCard/StatsColumn"]
 layout_mode = 2
 text = "Health: 135"
 autowrap_mode = 3
 
-[node name="SpellPowerStatLabel" type="Label" parent="SafeMargin/MainLayout/ContentColumns/StatsColumn"]
+[node name="SpellPowerStatLabel" type="Label" parent="SafeMargin/MainLayout/ContentColumns/StatsCard/StatsColumn"]
 layout_mode = 2
 text = "Spell Power: 18.0"
 autowrap_mode = 3
 
-[node name="DefenceStatLabel" type="Label" parent="SafeMargin/MainLayout/ContentColumns/StatsColumn"]
+[node name="DefenceStatLabel" type="Label" parent="SafeMargin/MainLayout/ContentColumns/StatsCard/StatsColumn"]
 layout_mode = 2
 text = "Defence: 6.0"
 autowrap_mode = 3
 
-[node name="CastSpeedStatLabel" type="Label" parent="SafeMargin/MainLayout/ContentColumns/StatsColumn"]
+[node name="CastSpeedStatLabel" type="Label" parent="SafeMargin/MainLayout/ContentColumns/StatsCard/StatsColumn"]
 layout_mode = 2
 text = "Cast Speed: 1.05x"
 autowrap_mode = 3
 
-[node name="DeltaPreviewLabel" type="Label" parent="SafeMargin/MainLayout/ContentColumns/StatsColumn"]
+[node name="DeltaPreviewLabel" type="Label" parent="SafeMargin/MainLayout/ContentColumns/StatsCard/StatsColumn"]
 layout_mode = 2
 size_flags_vertical = 3
+theme_type_variation = &"MutedLabel"
 text = "Delta: HP +0 | SP +0.0 | DEF +0.0 | SPD +0.00x"
 autowrap_mode = 3

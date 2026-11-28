@@ -8,7 +8,7 @@ signal loadout_changed(slot_index: int, spell: SpellResource)
 
 const MIN_EDGE_MARGIN: int = 24
 const SPELL_LIST_COL_PATH: String = "SafeMargin/MainLayout/ContentColumns/SpellListColumn/"
-const DETAIL_COL_PATH: String = "SafeMargin/MainLayout/ContentColumns/DetailColumn/"
+const DETAIL_COL_PATH: String = "SafeMargin/MainLayout/ContentColumns/DetailCard/DetailColumn/"
 
 var spell_book: SpellBook = null
 var selected_spell_id: StringName = &""
@@ -21,7 +21,7 @@ var _is_emitting_equip: bool = false
 
 @onready var safe_margin: MarginContainer = get_node("SafeMargin") as MarginContainer
 @onready var unlocked_count_label: Label = (
-	get_node("SafeMargin/MainLayout/HeaderRow/UnlockedCountLabel") as Label
+	get_node("SafeMargin/MainLayout/HeaderCard/HeaderRow/UnlockedBadge/UnlockedCountLabel") as Label
 )
 @onready
 var slot0_button: Button = get_node("SafeMargin/MainLayout/ActiveSlotsRow/Slot0Button") as Button

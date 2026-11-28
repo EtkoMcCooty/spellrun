@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://features/spell_fusion/spell_fusion_panel.gd" id="1_panel"]
+[ext_resource type="Theme" path="res://shared/theme/arcane_theme.tres" id="2_theme"]
 
 [node name="SpellFusionPanel" type="Control"]
 layout_mode = 3
@@ -9,6 +10,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+theme = ExtResource("2_theme")
 script = ExtResource("1_panel")
 
 [node name="SafeMargin" type="MarginContainer" parent="."]
@@ -27,18 +29,28 @@ theme_override_constants/margin_bottom = 24
 layout_mode = 2
 theme_override_constants/separation = 16
 
-[node name="HeaderRow" type="HBoxContainer" parent="SafeMargin/MainLayout"]
+[node name="HeaderCard" type="PanelContainer" parent="SafeMargin/MainLayout"]
+layout_mode = 2
+theme_type_variation = &"HeaderCard"
+
+[node name="HeaderRow" type="HBoxContainer" parent="SafeMargin/MainLayout/HeaderCard"]
 layout_mode = 2
 theme_override_constants/separation = 16
 
-[node name="TitleLabel" type="Label" parent="SafeMargin/MainLayout/HeaderRow"]
+[node name="TitleLabel" type="Label" parent="SafeMargin/MainLayout/HeaderCard/HeaderRow"]
 layout_mode = 2
 size_flags_horizontal = 3
+theme_type_variation = &"HeadingLabel"
 text = "Spell Fusion Workshop"
 autowrap_mode = 3
 
-[node name="CurrencyLabel" type="Label" parent="SafeMargin/MainLayout/HeaderRow"]
+[node name="CurrencyBadge" type="PanelContainer" parent="SafeMargin/MainLayout/HeaderCard/HeaderRow"]
 layout_mode = 2
+theme_type_variation = &"CurrencyBadge"
+
+[node name="CurrencyLabel" type="Label" parent="SafeMargin/MainLayout/HeaderCard/HeaderRow/CurrencyBadge"]
+layout_mode = 2
+theme_type_variation = &"BadgeLabel"
 text = "Currency: 0"
 horizontal_alignment = 2
 
@@ -54,6 +66,7 @@ theme_override_constants/separation = 8
 
 [node name="RecipesHeader" type="Label" parent="SafeMargin/MainLayout/ContentColumns/RecipesColumn"]
 layout_mode = 2
+theme_type_variation = &"SubheadingLabel"
 text = "Fusion Recipes"
 
 [node name="RecipeScroll" type="ScrollContainer" parent="SafeMargin/MainLayout/ContentColumns/RecipesColumn"]
@@ -65,50 +78,59 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 8
 
-[node name="PreviewColumn" type="VBoxContainer" parent="SafeMargin/MainLayout/ContentColumns"]
+[node name="PreviewCard" type="PanelContainer" parent="SafeMargin/MainLayout/ContentColumns"]
 layout_mode = 2
 size_flags_horizontal = 3
+theme_type_variation = &"ArcaneCard"
+
+[node name="PreviewColumn" type="VBoxContainer" parent="SafeMargin/MainLayout/ContentColumns/PreviewCard"]
+layout_mode = 2
 theme_override_constants/separation = 12
 
-[node name="IngredientsLabel" type="Label" parent="SafeMargin/MainLayout/ContentColumns/PreviewColumn"]
+[node name="IngredientsLabel" type="Label" parent="SafeMargin/MainLayout/ContentColumns/PreviewCard/PreviewColumn"]
 layout_mode = 2
+theme_type_variation = &"SubheadingLabel"
 text = "Ingredients: Select a fusion recipe"
 autowrap_mode = 3
 
-[node name="ResultNameLabel" type="Label" parent="SafeMargin/MainLayout/ContentColumns/PreviewColumn"]
+[node name="ResultNameLabel" type="Label" parent="SafeMargin/MainLayout/ContentColumns/PreviewCard/PreviewColumn"]
 layout_mode = 2
+theme_type_variation = &"HeadingLabel"
 text = "No Recipe Selected"
 autowrap_mode = 3
 
-[node name="ResultStatsLabel" type="Label" parent="SafeMargin/MainLayout/ContentColumns/PreviewColumn"]
+[node name="ResultStatsLabel" type="Label" parent="SafeMargin/MainLayout/ContentColumns/PreviewCard/PreviewColumn"]
 layout_mode = 2
 text = "Select two compatible spells to preview stats and cost."
 autowrap_mode = 3
 
-[node name="StatusLabel" type="Label" parent="SafeMargin/MainLayout/ContentColumns/PreviewColumn"]
+[node name="StatusLabel" type="Label" parent="SafeMargin/MainLayout/ContentColumns/PreviewCard/PreviewColumn"]
 layout_mode = 2
+size_flags_vertical = 3
+theme_type_variation = &"MutedLabel"
 text = ""
 autowrap_mode = 3
 
-[node name="FuseButton" type="Button" parent="SafeMargin/MainLayout/ContentColumns/PreviewColumn"]
+[node name="FuseButton" type="Button" parent="SafeMargin/MainLayout/ContentColumns/PreviewCard/PreviewColumn"]
 custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
+theme_type_variation = &"PrimaryButton"
 disabled = true
 text = "Fuse Spells"
 
-[node name="EquipRow" type="HBoxContainer" parent="SafeMargin/MainLayout/ContentColumns/PreviewColumn"]
+[node name="EquipRow" type="HBoxContainer" parent="SafeMargin/MainLayout/ContentColumns/PreviewCard/PreviewColumn"]
 layout_mode = 2
 theme_override_constants/separation = 12
 
-[node name="EquipSlot0Button" type="Button" parent="SafeMargin/MainLayout/ContentColumns/PreviewColumn/EquipRow"]
-custom_minimum_size = Vector2(0, 44)
+[node name="EquipSlot0Button" type="Button" parent="SafeMargin/MainLayout/ContentColumns/PreviewCard/PreviewColumn/EquipRow"]
+custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
 size_flags_horizontal = 3
 disabled = true
 text = "Equip Slot 1"
 
-[node name="EquipSlot1Button" type="Button" parent="SafeMargin/MainLayout/ContentColumns/PreviewColumn/EquipRow"]
-custom_minimum_size = Vector2(0, 44)
+[node name="EquipSlot1Button" type="Button" parent="SafeMargin/MainLayout/ContentColumns/PreviewCard/PreviewColumn/EquipRow"]
+custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
 size_flags_horizontal = 3
 disabled = true

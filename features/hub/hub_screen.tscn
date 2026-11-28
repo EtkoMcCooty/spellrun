@@ -5,6 +5,7 @@
 [ext_resource type="PackedScene" path="res://features/spell_fusion/spell_fusion_panel.tscn" id="3_fusion"]
 [ext_resource type="PackedScene" path="res://features/combat_spells/spell_loadout_panel.tscn" id="4_spells"]
 [ext_resource type="PackedScene" path="res://features/update_checker/update_prompt_dialog.tscn" id="5_update"]
+[ext_resource type="Theme" path="res://shared/theme/arcane_theme.tres" id="6_theme"]
 
 [node name="HubScreen" type="Control"]
 layout_mode = 3
@@ -13,6 +14,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+theme = ExtResource("6_theme")
 script = ExtResource("1_hub")
 
 [node name="Background" type="ColorRect" parent="."]
@@ -22,7 +24,16 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.08, 0.09, 0.14, 1)
+color = Color(0.921569, 0.960784, 1, 1)
+
+[node name="TopArcaneAccent" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 6.0
+grow_horizontal = 2
+mouse_filter = 2
+color = Color(0.054902, 0.647059, 0.913725, 1)
 
 [node name="SafeMargin" type="MarginContainer" parent="."]
 layout_mode = 1
@@ -40,43 +51,57 @@ theme_override_constants/margin_bottom = 24
 layout_mode = 2
 theme_override_constants/separation = 16
 
-[node name="HeaderRow" type="HBoxContainer" parent="SafeMargin/MainLayout"]
+[node name="HeaderCard" type="PanelContainer" parent="SafeMargin/MainLayout"]
 layout_mode = 2
-theme_override_constants/separation = 16
+theme_type_variation = &"HeaderCard"
 
-[node name="TitleLabel" type="Label" parent="SafeMargin/MainLayout/HeaderRow"]
+[node name="HeaderRow" type="HBoxContainer" parent="SafeMargin/MainLayout/HeaderCard"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="TitleLabel" type="Label" parent="SafeMargin/MainLayout/HeaderCard/HeaderRow"]
 layout_mode = 2
 size_flags_horizontal = 3
+theme_type_variation = &"HeadingLabel"
 text = "SpellRun — Sanctuary Hub"
 autowrap_mode = 3
 
-[node name="CurrencyLabel" type="Label" parent="SafeMargin/MainLayout/HeaderRow"]
+[node name="CurrencyBadge" type="PanelContainer" parent="SafeMargin/MainLayout/HeaderCard/HeaderRow"]
 layout_mode = 2
+theme_type_variation = &"CurrencyBadge"
+
+[node name="CurrencyLabel" type="Label" parent="SafeMargin/MainLayout/HeaderCard/HeaderRow/CurrencyBadge"]
+layout_mode = 2
+theme_type_variation = &"BadgeLabel"
 text = "Currency: 0"
 horizontal_alignment = 2
 
-[node name="NavTabs" type="HBoxContainer" parent="SafeMargin/MainLayout/HeaderRow"]
+[node name="NavTabs" type="HBoxContainer" parent="SafeMargin/MainLayout/HeaderCard/HeaderRow"]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 8
 
-[node name="StagesTabButton" type="Button" parent="SafeMargin/MainLayout/HeaderRow/NavTabs"]
-custom_minimum_size = Vector2(120, 48)
+[node name="StagesTabButton" type="Button" parent="SafeMargin/MainLayout/HeaderCard/HeaderRow/NavTabs"]
+custom_minimum_size = Vector2(108, 48)
 layout_mode = 2
+theme_type_variation = &"TabButtonActive"
 text = "Stages"
 
-[node name="GearTabButton" type="Button" parent="SafeMargin/MainLayout/HeaderRow/NavTabs"]
-custom_minimum_size = Vector2(140, 48)
+[node name="GearTabButton" type="Button" parent="SafeMargin/MainLayout/HeaderCard/HeaderRow/NavTabs"]
+custom_minimum_size = Vector2(128, 48)
 layout_mode = 2
+theme_type_variation = &"TabButton"
 text = "Gear Loadout"
 
-[node name="SpellsTabButton" type="Button" parent="SafeMargin/MainLayout/HeaderRow/NavTabs"]
-custom_minimum_size = Vector2(120, 48)
+[node name="SpellsTabButton" type="Button" parent="SafeMargin/MainLayout/HeaderCard/HeaderRow/NavTabs"]
+custom_minimum_size = Vector2(108, 48)
 layout_mode = 2
+theme_type_variation = &"TabButton"
 text = "Spells"
 
-[node name="FusionTabButton" type="Button" parent="SafeMargin/MainLayout/HeaderRow/NavTabs"]
-custom_minimum_size = Vector2(140, 48)
+[node name="FusionTabButton" type="Button" parent="SafeMargin/MainLayout/HeaderCard/HeaderRow/NavTabs"]
+custom_minimum_size = Vector2(128, 48)
 layout_mode = 2
+theme_type_variation = &"TabButton"
 text = "Spell Fusion"
 
 [node name="BodyStack" type="Control" parent="SafeMargin/MainLayout"]
@@ -90,38 +115,62 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/separation = 24
+theme_override_constants/separation = 20
 
-[node name="StagesColumn" type="VBoxContainer" parent="SafeMargin/MainLayout/BodyStack/StagesPanel"]
+[node name="StagesCard" type="PanelContainer" parent="SafeMargin/MainLayout/BodyStack/StagesPanel"]
 layout_mode = 2
 size_flags_horizontal = 3
+theme_type_variation = &"ArcaneCard"
+
+[node name="StagesColumn" type="VBoxContainer" parent="SafeMargin/MainLayout/BodyStack/StagesPanel/StagesCard"]
+layout_mode = 2
 theme_override_constants/separation = 14
 
-[node name="StagesHeader" type="Label" parent="SafeMargin/MainLayout/BodyStack/StagesPanel/StagesColumn"]
+[node name="StagesHeader" type="Label" parent="SafeMargin/MainLayout/BodyStack/StagesPanel/StagesCard/StagesColumn"]
 layout_mode = 2
+theme_type_variation = &"HeadingLabel"
 text = "Select Stage"
 
-[node name="Stage1Button" type="Button" parent="SafeMargin/MainLayout/BodyStack/StagesPanel/StagesColumn"]
+[node name="StagesSubtitle" type="Label" parent="SafeMargin/MainLayout/BodyStack/StagesPanel/StagesCard/StagesColumn"]
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+text = "Choose an expedition stage to test your equipped gear and active spells."
+autowrap_mode = 3
+
+[node name="Stage1Button" type="Button" parent="SafeMargin/MainLayout/BodyStack/StagesPanel/StagesCard/StagesColumn"]
 custom_minimum_size = Vector2(0, 68)
 layout_mode = 2
+theme_type_variation = &"PrimaryButton"
 text = "Stage 1: Mossbound Ruins (Enter)"
 
-[node name="Stage2Button" type="Button" parent="SafeMargin/MainLayout/BodyStack/StagesPanel/StagesColumn"]
+[node name="Stage2Button" type="Button" parent="SafeMargin/MainLayout/BodyStack/StagesPanel/StagesCard/StagesColumn"]
 custom_minimum_size = Vector2(0, 68)
 layout_mode = 2
+theme_type_variation = &"PrimaryButton"
 disabled = true
 text = "Stage 2: Obsidian Spire (Locked — Clear Stage 1)"
 
-[node name="SummaryColumn" type="VBoxContainer" parent="SafeMargin/MainLayout/BodyStack/StagesPanel"]
+[node name="SummaryCard" type="PanelContainer" parent="SafeMargin/MainLayout/BodyStack/StagesPanel"]
 layout_mode = 2
 size_flags_horizontal = 3
+theme_type_variation = &"ArcaneCard"
+
+[node name="SummaryColumn" type="VBoxContainer" parent="SafeMargin/MainLayout/BodyStack/StagesPanel/SummaryCard"]
+layout_mode = 2
 theme_override_constants/separation = 12
 
-[node name="SummaryHeader" type="Label" parent="SafeMargin/MainLayout/BodyStack/StagesPanel/SummaryColumn"]
+[node name="SummaryHeader" type="Label" parent="SafeMargin/MainLayout/BodyStack/StagesPanel/SummaryCard/SummaryColumn"]
 layout_mode = 2
+theme_type_variation = &"HeadingLabel"
 text = "Mage Build Summary"
 
-[node name="SummaryLabel" type="Label" parent="SafeMargin/MainLayout/BodyStack/StagesPanel/SummaryColumn"]
+[node name="SummarySubtitle" type="Label" parent="SafeMargin/MainLayout/BodyStack/StagesPanel/SummaryCard/SummaryColumn"]
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+text = "Current attributes derived from equipped gear and active spell slots."
+autowrap_mode = 3
+
+[node name="SummaryLabel" type="Label" parent="SafeMargin/MainLayout/BodyStack/StagesPanel/SummaryCard/SummaryColumn"]
 layout_mode = 2
 size_flags_vertical = 3
 text = "Health: 135\nSpell Power: 18.0\nDefence: 6.0\nCast Speed: 1.05x"
