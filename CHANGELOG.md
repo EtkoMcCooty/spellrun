@@ -4,7 +4,7 @@ All notable user-facing changes to this project will be documented in this file.
 
 ## [Unreleased]
 
-- Added in-app update downloading with live progress, automatic integrity verification, permission guidance, and in-place installer handoff so updates stay inside SpellRun without switching to a browser.
+- Added full in-app Android updates: SpellRun now downloads and verifies new versions directly inside the app and launches Android's in-place installer without opening a browser or losing your save data.
 - Added an Updates button in the Sanctuary Hub header so you can check whether you are on the latest version or start an update at any time.
 
 ## [v1.1.1] - 2026-11-28

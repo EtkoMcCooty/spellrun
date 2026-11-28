@@ -80,12 +80,40 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: "platform-tools platforms;android-36 build-tools;36.1.0"
+
+      - name: Configure Godot 4.7 Android SDK settings
+        shell: bash
+        run: |
+          mkdir -p ~/.config/godot
+          uv run python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          lines = [
+              '[gd_resource type="EditorSettings" format=3]',
+              "",
+              "[resource]",
+              "export/android/android_sdk_path = " + json.dumps(os.environ["ANDROID_HOME"]),
+              "export/android/java_sdk_path = " + json.dumps(os.environ["JAVA_HOME"]),
+          ]
+          settings_path = Path.home() / ".config" / "godot" / "editor_settings-4.7.tres"
+          settings_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+          PY
+
       - name: Set up Godot 4.7.2 with Android export templates
         uses: chickensoft-games/setup-godot@v2
         with:
           version: 4.7.2
           use-dotnet: false
           include-templates: true
+
+      - name: Prepare Gradle Android build template & SpellRunUpdater plugin
+        run: uv run python android_plugins/spellrun_updater/prepare_gradle_build.py --project-root . --godot-version 4.7.2.stable
 
       - name: Import Godot project
         run: godot --headless --path . --import
@@ -167,6 +195,17 @@ jobs:
             echo "Error: Expected APK build/android/spellrun-${RELEASE_TAG}.apk was not produced."
             exit 1
           fi
+          RELEASE_TAG="${RELEASE_TAG}" uv run python - <<'PY'
+          import os
+          import zipfile
+
+          apk_path = f"build/android/spellrun-{os.environ['RELEASE_TAG']}.apk"
+          with zipfile.ZipFile(apk_path, "r") as zf:
+              names = set(zf.namelist())
+          for required in ("classes.dex", "res/xml/spellrun_updater_paths.xml"):
+              if required not in names:
+                  raise SystemExit(f"Exported APK missing expected entry: {required}")
+          PY
           (cd build/android && sha256sum "spellrun-${RELEASE_TAG}.apk" > "spellrun-${RELEASE_TAG}.apk.sha256")
 
       - name: Clean up ephemeral signing credentials

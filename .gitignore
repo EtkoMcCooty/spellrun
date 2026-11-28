@@ -3,6 +3,7 @@
 *.translation
 
 # Build & export artefacts
+android/
 build/
 *.apk
 *.aab
