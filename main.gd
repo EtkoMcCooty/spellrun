@@ -16,8 +16,11 @@ const STAGE_2_SCENE_PATH: String = "res://features/stages/stage_2.tscn"
 var current_route: Route = Route.HUB
 var active_stage_id: int = 0
 var save_manager: SaveManager = null
+var update_checker: UpdateChecker = null
 var _route_factories: Dictionary[StringName, Callable] = {}
 var _transition_seq: int = 0
+var _pending_update_info: Dictionary = {}
+var _update_prompt_dismissed: bool = false
 
 @onready var scene_container: Node2D = $SceneContainer
 
@@ -25,14 +28,20 @@ var _transition_seq: int = 0
 func _ready() -> void:
 	_connect_events()
 	save_manager = _ensure_save_manager()
+	update_checker = _ensure_update_checker()
 	_register_default_routes()
 	if is_instance_valid(save_manager):
 		save_manager.load_or_init_profile()
 	navigate_to_hub()
+	if is_instance_valid(update_checker):
+		update_checker.check_for_updates()
 
 
 func _exit_tree() -> void:
 	_disconnect_events()
+	if is_instance_valid(update_checker):
+		if update_checker.update_available.is_connected(_on_update_available):
+			update_checker.update_available.disconnect(_on_update_available)
 
 
 func register_route(route_key: StringName, factory: Callable) -> void:
@@ -98,6 +107,21 @@ func _ensure_save_manager() -> SaveManager:
 	mgr.name = "SaveManager"
 	add_child(mgr)
 	return mgr
+
+
+func _ensure_update_checker() -> UpdateChecker:
+	var existing: Node = get_node_or_null("UpdateChecker")
+	var checker: UpdateChecker = existing as UpdateChecker
+	if checker == null:
+		if existing != null:
+			remove_child(existing)
+			existing.queue_free()
+		checker = UpdateChecker.new()
+		checker.name = "UpdateChecker"
+		add_child(checker)
+	if not checker.update_available.is_connected(_on_update_available):
+		checker.update_available.connect(_on_update_available)
+	return checker
 
 
 func _connect_events() -> void:
@@ -167,7 +191,13 @@ func _transition_to(route: Route, stage_id: int, scene_instance: Node) -> Node:
 	active_stage_id = stage_id
 	if is_instance_valid(save_manager) and scene_instance.has_method(&"hydrate_from_profile"):
 		scene_instance.call(&"hydrate_from_profile", save_manager.get_profile().to_dictionary())
+	if route == Route.HUB and scene_instance.has_signal(&"update_prompt_dismissed"):
+		var sig := Signal(scene_instance, &"update_prompt_dismissed")
+		if not sig.is_connected(_on_update_prompt_dismissed):
+			sig.connect(_on_update_prompt_dismissed)
 	container.add_child(scene_instance)
+	if route == Route.HUB:
+		_try_present_update_prompt()
 	return scene_instance
 
 
@@ -177,3 +207,23 @@ func _on_hub_requested() -> void:
 
 func _on_stage_requested(stage_id: int) -> void:
 	navigate_to_stage(stage_id)
+
+
+func _on_update_available(update_info: Dictionary) -> void:
+	if _update_prompt_dismissed:
+		return
+	_pending_update_info = update_info.duplicate(true)
+	_try_present_update_prompt()
+
+
+func _try_present_update_prompt() -> void:
+	if _update_prompt_dismissed or _pending_update_info.is_empty() or current_route != Route.HUB:
+		return
+	var active: Node = get_active_scene()
+	if active != null and active.has_method(&"show_update_prompt"):
+		active.call(&"show_update_prompt", _pending_update_info)
+
+
+func _on_update_prompt_dismissed() -> void:
+	_update_prompt_dismissed = true
+	_pending_update_info.clear()

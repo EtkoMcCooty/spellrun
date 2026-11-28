@@ -4,6 +4,7 @@
 [ext_resource type="PackedScene" path="res://features/gear_inventory/gear_inventory_panel.tscn" id="2_gear"]
 [ext_resource type="PackedScene" path="res://features/spell_fusion/spell_fusion_panel.tscn" id="3_fusion"]
 [ext_resource type="PackedScene" path="res://features/combat_spells/spell_loadout_panel.tscn" id="4_spells"]
+[ext_resource type="PackedScene" path="res://features/update_checker/update_prompt_dialog.tscn" id="5_update"]
 
 [node name="HubScreen" type="Control"]
 layout_mode = 3
@@ -135,5 +136,9 @@ visible = false
 layout_mode = 1
 
 [node name="SpellFusionPanel" parent="SafeMargin/MainLayout/BodyStack" instance=ExtResource("3_fusion")]
+visible = false
+layout_mode = 1
+
+[node name="UpdatePromptDialog" parent="." instance=ExtResource("5_update")]
 visible = false
 layout_mode = 1

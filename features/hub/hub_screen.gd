@@ -1,7 +1,9 @@
 class_name HubScreen
 extends Control
 
-## Landscape Sanctuary Hub hosting stage selection, gear loadout, and spell fusion.
+## Landscape Sanctuary Hub hosting stage selection, gear loadout, spell loadout, and fusion.
+
+signal update_prompt_dismissed
 
 const MIN_EDGE_MARGIN: int = 24
 const BODY_PATH: String = "SafeMargin/MainLayout/BodyStack/"
@@ -40,6 +42,8 @@ var summary_label: Label = get_node(STAGES_PANEL_PATH + "SummaryColumn/SummaryLa
 var spells_panel: SpellLoadoutPanel = get_node(BODY_PATH + "SpellLoadoutPanel") as SpellLoadoutPanel
 @onready
 var fusion_panel: SpellFusionPanel = get_node(BODY_PATH + "SpellFusionPanel") as SpellFusionPanel
+@onready
+var update_dialog: UpdatePromptDialog = get_node_or_null("UpdatePromptDialog") as UpdatePromptDialog
 
 
 func _ready() -> void:
@@ -110,6 +114,17 @@ func apply_safe_area_margins(
 	SafeAreaHelpers.apply_to_margin_container(
 		container, MIN_EDGE_MARGIN, viewport_size, safe_rect, window_size
 	)
+
+
+func show_update_prompt(update_info: Dictionary) -> bool:
+	if not is_instance_valid(update_dialog):
+		return false
+	return update_dialog.show_update(update_info)
+
+
+func dismiss_update_prompt() -> void:
+	if is_instance_valid(update_dialog):
+		update_dialog.dismiss()
 
 
 func _refresh_header_and_stages() -> void:
@@ -206,6 +221,9 @@ func _control_bindings() -> Array[Array]:
 		bindings.append([stage_1_button.pressed, _on_stage_pressed.bind(1)])
 	if is_instance_valid(stage_2_button):
 		bindings.append([stage_2_button.pressed, _on_stage_pressed.bind(2)])
+	if is_instance_valid(update_dialog):
+		bindings.append([update_dialog.dismissed, _on_update_dialog_closed])
+		bindings.append([update_dialog.update_requested, _on_update_dialog_url_opened])
 	return bindings
 
 
@@ -287,6 +305,14 @@ func _on_stage_pressed(stage_id: int) -> void:
 	var bus: Node = _get_event_bus()
 	if bus != null and bus.has_signal(&"stage_requested"):
 		Signal(bus, &"stage_requested").emit(stage_id)
+
+
+func _on_update_dialog_closed() -> void:
+	update_prompt_dismissed.emit()
+
+
+func _on_update_dialog_url_opened(_url: String) -> void:
+	update_prompt_dismissed.emit()
 
 
 func _on_save_loaded(profile: Dictionary) -> void:
