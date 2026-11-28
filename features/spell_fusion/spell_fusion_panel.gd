@@ -8,7 +8,7 @@ signal fusion_rejected(reason: String)
 signal equipped_spell_changed(slot_index: int, spell: SpellResource)
 
 const MIN_EDGE_MARGIN: int = 24
-const PREVIEW_COL_PATH: String = "SafeMargin/MainLayout/ContentColumns/PreviewColumn/"
+const PREVIEW_COL_PATH: String = "SafeMargin/MainLayout/ContentColumns/PreviewCard/PreviewColumn/"
 const RECIPES_COL_PATH: String = "SafeMargin/MainLayout/ContentColumns/RecipesColumn/"
 
 var registry: FusionRegistry = null
@@ -21,10 +21,12 @@ var last_fused_spell_id: StringName = &""
 var _status_message: String = ""
 var _bound_viewport: Viewport = null
 var _recipe_bindings: Array[Dictionary] = []
+var _button_tweens: Dictionary[int, Tween] = {}
 
 @onready var safe_margin: MarginContainer = get_node("SafeMargin") as MarginContainer
-@onready
-var currency_label: Label = get_node("SafeMargin/MainLayout/HeaderRow/CurrencyLabel") as Label
+@onready var currency_label: Label = (
+	get_node("SafeMargin/MainLayout/HeaderCard/HeaderRow/CurrencyBadge/CurrencyLabel") as Label
+)
 @onready var recipe_list_container: VBoxContainer = (
 	get_node(RECIPES_COL_PATH + "RecipeScroll/RecipeListContainer") as VBoxContainer
 )
@@ -50,6 +52,7 @@ func _exit_tree() -> void:
 	_disconnect_viewport_resize()
 	_disconnect_static_buttons()
 	_clear_recipe_buttons()
+	_cleanup_button_tweens()
 
 
 func setup(p_registry: FusionRegistry, p_book: SpellBook, p_currency: int) -> void:
@@ -349,9 +352,35 @@ func _disconnect_static_buttons() -> void:
 func _play_pop_feedback(target: Control) -> void:
 	if not is_instance_valid(target) or not target.is_inside_tree():
 		return
+	var btn_id: int = target.get_instance_id()
+	var prev_tw: Tween = _button_tweens.get(btn_id, null)
+	if prev_tw != null and prev_tw.is_valid():
+		prev_tw.kill()
+	target.offset_transform_enabled = true
+	target.offset_transform_pivot_ratio = Vector2(0.5, 0.5)
+	target.offset_transform_scale = Vector2(1.08, 0.92)
 	var tween: Tween = target.create_tween()
-	tween.tween_property(target, "scale", Vector2(1.08, 0.92), 0.08)
-	tween.tween_property(target, "scale", Vector2.ONE, 0.1)
+	tween.set_ignore_time_scale(true)
+	(
+		tween
+		. tween_property(target, "offset_transform_scale", Vector2.ONE, 0.12)
+		. set_trans(Tween.TRANS_BACK)
+		. set_ease(Tween.EASE_OUT)
+	)
+	tween.finished.connect(func() -> void: _button_tweens.erase(btn_id), CONNECT_ONE_SHOT)
+	_button_tweens[btn_id] = tween
+
+
+func _cleanup_button_tweens() -> void:
+	for btn_id: int in _button_tweens:
+		var tw: Tween = _button_tweens[btn_id]
+		if tw != null and tw.is_valid():
+			tw.kill()
+		if is_instance_id_valid(btn_id):
+			var obj: Object = instance_from_id(btn_id)
+			if obj is Control and is_instance_valid(obj):
+				(obj as Control).offset_transform_scale = Vector2.ONE
+	_button_tweens.clear()
 
 
 func _apply_safe_area_margins() -> void:

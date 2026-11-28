@@ -8,7 +8,10 @@ signal candidate_selected(gear_id: StringName, deltas: Dictionary)
 signal loadout_changed(slot: int, item: GearItemResource, stats: MageStats)
 
 const MIN_EDGE_MARGIN: int = 24
+const HEADER_ROW_PATH: String = "SafeMargin/MainLayout/HeaderCard/HeaderRow/"
+const SLOTS_COL_PATH: String = "SafeMargin/MainLayout/ContentColumns/SlotsCard/SlotsColumn/"
 const ITEMS_COL_PATH: String = "SafeMargin/MainLayout/ContentColumns/ItemsColumn/"
+const STATS_COL_PATH: String = "SafeMargin/MainLayout/ContentColumns/StatsCard/StatsColumn/"
 const SLOT_LABELS: Dictionary[int, String] = {
 	int(GearItemResource.GearSlot.WEAPON): "Wand / Staff",
 	int(GearItemResource.GearSlot.ROBE): "Robe",
@@ -28,41 +31,24 @@ var _hat_slot_cb: Callable = select_slot.bind(int(GearItemResource.GearSlot.HAT)
 
 @onready var safe_margin: MarginContainer = get_node("SafeMargin") as MarginContainer
 @onready var gear_icon_rect: TextureRect = (
-	get_node("SafeMargin/MainLayout/HeaderRow/GearIconRect") as TextureRect
+	get_node(HEADER_ROW_PATH + "IconFrame/GearIconRect") as TextureRect
 )
-@onready var weapon_slot_button: Button = (
-	get_node("SafeMargin/MainLayout/ContentColumns/SlotsColumn/WeaponSlotButton") as Button
-)
-@onready var robe_slot_button: Button = (
-	get_node("SafeMargin/MainLayout/ContentColumns/SlotsColumn/RobeSlotButton") as Button
-)
-@onready var hat_slot_button: Button = (
-	get_node("SafeMargin/MainLayout/ContentColumns/SlotsColumn/HatSlotButton") as Button
-)
-@onready var unequip_slot_button: Button = (
-	get_node("SafeMargin/MainLayout/ContentColumns/SlotsColumn/UnequipSlotButton") as Button
-)
+@onready var weapon_slot_button: Button = get_node(SLOTS_COL_PATH + "WeaponSlotButton") as Button
+@onready var robe_slot_button: Button = get_node(SLOTS_COL_PATH + "RobeSlotButton") as Button
+@onready var hat_slot_button: Button = get_node(SLOTS_COL_PATH + "HatSlotButton") as Button
+@onready var unequip_slot_button: Button = get_node(SLOTS_COL_PATH + "UnequipSlotButton") as Button
 @onready var slot_header_label: Label = get_node(ITEMS_COL_PATH + "SlotHeaderLabel") as Label
 @onready var item_list_container: VBoxContainer = (
 	get_node(ITEMS_COL_PATH + "ItemListScroll/ItemListContainer") as VBoxContainer
 )
 @onready
 var equip_selected_button: Button = get_node(ITEMS_COL_PATH + "EquipSelectedButton") as Button
-@onready var health_stat_label: Label = (
-	get_node("SafeMargin/MainLayout/ContentColumns/StatsColumn/HealthStatLabel") as Label
-)
-@onready var spell_power_stat_label: Label = (
-	get_node("SafeMargin/MainLayout/ContentColumns/StatsColumn/SpellPowerStatLabel") as Label
-)
-@onready var defence_stat_label: Label = (
-	get_node("SafeMargin/MainLayout/ContentColumns/StatsColumn/DefenceStatLabel") as Label
-)
-@onready var cast_speed_stat_label: Label = (
-	get_node("SafeMargin/MainLayout/ContentColumns/StatsColumn/CastSpeedStatLabel") as Label
-)
-@onready var delta_preview_label: Label = (
-	get_node("SafeMargin/MainLayout/ContentColumns/StatsColumn/DeltaPreviewLabel") as Label
-)
+@onready var health_stat_label: Label = get_node(STATS_COL_PATH + "HealthStatLabel") as Label
+@onready
+var spell_power_stat_label: Label = get_node(STATS_COL_PATH + "SpellPowerStatLabel") as Label
+@onready var defence_stat_label: Label = get_node(STATS_COL_PATH + "DefenceStatLabel") as Label
+@onready var cast_speed_stat_label: Label = get_node(STATS_COL_PATH + "CastSpeedStatLabel") as Label
+@onready var delta_preview_label: Label = get_node(STATS_COL_PATH + "DeltaPreviewLabel") as Label
 
 
 static func format_stat_deltas(deltas: Dictionary[StringName, float]) -> String:

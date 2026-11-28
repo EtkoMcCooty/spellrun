@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://features/update_checker/update_prompt_dialog.gd" id="1_dialog"]
+[ext_resource type="Theme" path="res://shared/theme/arcane_theme.tres" id="2_theme"]
 
 [node name="UpdatePromptDialog" type="Control"]
 visible = false
@@ -11,6 +12,7 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 0
+theme = ExtResource("2_theme")
 script = ExtResource("1_dialog")
 
 [node name="DimBackdrop" type="ColorRect" parent="."]
@@ -42,6 +44,7 @@ size_flags_vertical = 3
 [node name="DialogCard" type="PanelContainer" parent="SafeMargin/CenterHolder"]
 custom_minimum_size = Vector2(460, 0)
 layout_mode = 2
+theme_type_variation = &"ArcaneCard"
 
 [node name="CardMargin" type="MarginContainer" parent="SafeMargin/CenterHolder/DialogCard"]
 layout_mode = 2
@@ -56,6 +59,7 @@ theme_override_constants/separation = 16
 
 [node name="TitleLabel" type="Label" parent="SafeMargin/CenterHolder/DialogCard/CardMargin/CardBody"]
 layout_mode = 2
+theme_type_variation = &"HeadingLabel"
 text = "Update Available"
 horizontal_alignment = 1
 autowrap_mode = 3
@@ -80,4 +84,5 @@ text = "Later"
 custom_minimum_size = Vector2(160, 48)
 layout_mode = 2
 size_flags_horizontal = 3
+theme_type_variation = &"PrimaryButton"
 text = "Update"
