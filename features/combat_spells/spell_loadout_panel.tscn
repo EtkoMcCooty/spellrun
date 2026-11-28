@@ -41,34 +41,8 @@ theme_override_constants/separation = 16
 layout_mode = 2
 size_flags_horizontal = 3
 theme_type_variation = &"HeadingLabel"
-text = "Spellbook & Active Loadout"
+text = "Spells"
 autowrap_mode = 3
-
-[node name="UnlockedBadge" type="PanelContainer" parent="SafeMargin/MainLayout/HeaderCard/HeaderRow"]
-layout_mode = 2
-theme_type_variation = &"CurrencyBadge"
-
-[node name="UnlockedCountLabel" type="Label" parent="SafeMargin/MainLayout/HeaderCard/HeaderRow/UnlockedBadge"]
-layout_mode = 2
-theme_type_variation = &"BadgeLabel"
-text = "Unlocked: 0 / 0"
-horizontal_alignment = 2
-
-[node name="ActiveSlotsRow" type="HBoxContainer" parent="SafeMargin/MainLayout"]
-layout_mode = 2
-theme_override_constants/separation = 12
-
-[node name="Slot0Button" type="Button" parent="SafeMargin/MainLayout/ActiveSlotsRow"]
-custom_minimum_size = Vector2(48, 48)
-layout_mode = 2
-size_flags_horizontal = 3
-text = "Slot 1: Empty"
-
-[node name="Slot1Button" type="Button" parent="SafeMargin/MainLayout/ActiveSlotsRow"]
-custom_minimum_size = Vector2(48, 48)
-layout_mode = 2
-size_flags_horizontal = 3
-text = "Slot 2: Empty"
 
 [node name="ContentColumns" type="HBoxContainer" parent="SafeMargin/MainLayout"]
 layout_mode = 2
@@ -80,10 +54,21 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 8
 
-[node name="SpellListHeader" type="Label" parent="SafeMargin/MainLayout/ContentColumns/SpellListColumn"]
+[node name="SpellListHeaderRow" type="HBoxContainer" parent="SafeMargin/MainLayout/ContentColumns/SpellListColumn"]
 layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="SpellListHeader" type="Label" parent="SafeMargin/MainLayout/ContentColumns/SpellListColumn/SpellListHeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
 theme_type_variation = &"SubheadingLabel"
-text = "All Spells"
+text = "Unlocked Spells"
+
+[node name="UnlockedCountLabel" type="Label" parent="SafeMargin/MainLayout/ContentColumns/SpellListColumn/SpellListHeaderRow"]
+layout_mode = 2
+theme_type_variation = &"BadgeLabel"
+text = "Unlocked: 0 / 0"
+horizontal_alignment = 2
 
 [node name="SpellListScroll" type="ScrollContainer" parent="SafeMargin/MainLayout/ContentColumns/SpellListColumn"]
 layout_mode = 2
@@ -102,6 +87,26 @@ theme_type_variation = &"ArcaneCard"
 [node name="DetailColumn" type="VBoxContainer" parent="SafeMargin/MainLayout/ContentColumns/DetailCard"]
 layout_mode = 2
 theme_override_constants/separation = 12
+
+[node name="ActiveSlotsRow" type="HBoxContainer" parent="SafeMargin/MainLayout/ContentColumns/DetailCard/DetailColumn"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Slot0Button" type="Button" parent="SafeMargin/MainLayout/ContentColumns/DetailCard/DetailColumn/ActiveSlotsRow"]
+custom_minimum_size = Vector2(48, 48)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Slot 1: Empty"
+clip_text = true
+text_overrun_behavior = 3
+
+[node name="Slot1Button" type="Button" parent="SafeMargin/MainLayout/ContentColumns/DetailCard/DetailColumn/ActiveSlotsRow"]
+custom_minimum_size = Vector2(48, 48)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Slot 2: Empty"
+clip_text = true
+text_overrun_behavior = 3
 
 [node name="DetailNameLabel" type="Label" parent="SafeMargin/MainLayout/ContentColumns/DetailCard/DetailColumn"]
 layout_mode = 2

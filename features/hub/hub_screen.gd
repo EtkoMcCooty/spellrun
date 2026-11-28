@@ -50,6 +50,12 @@ func _ready() -> void:
 	_connect_controls()
 	_connect_events()
 	_sync_display_safe_area()
+	if is_instance_valid(gear_panel):
+		gear_panel.set_embedded_mode(true)
+	if is_instance_valid(spells_panel):
+		spells_panel.set_embedded_mode(true)
+	if is_instance_valid(fusion_panel):
+		fusion_panel.set_embedded_mode(true)
 	show_tab(&"stages")
 	if not _has_initial_profile:
 		hydrate_from_profile(SaveProfile.create_starter().to_dictionary())
@@ -137,14 +143,14 @@ func _refresh_header_and_stages() -> void:
 	var unlocked_stage: int = maxi(int(_last_profile.get("highest_unlocked_stage", 1)), 1)
 	if is_instance_valid(stage_1_button):
 		stage_1_button.disabled = false
-		stage_1_button.text = "Stage 1: Mossbound Ruins (Enter)"
+		stage_1_button.text = "Stage 1 — Mossbound Ruins"
 	if is_instance_valid(stage_2_button):
 		var stage_2_open: bool = unlocked_stage >= 2
 		stage_2_button.disabled = not stage_2_open
 		stage_2_button.text = (
-			"Stage 2: Obsidian Spire (Enter)"
+			"Stage 2 — Obsidian Spire"
 			if stage_2_open
-			else "Stage 2: Obsidian Spire (Locked — Clear Stage 1)"
+			else "Stage 2 — Obsidian Spire (Clear Stage 1)"
 		)
 
 	if is_instance_valid(summary_label):
@@ -429,7 +435,26 @@ func _on_spell_equipped(slot_index: int, spell: SpellResource) -> void:
 	_refresh_header_and_stages()
 
 
-func _on_stage_completed(stage_id: int, _rewards: Dictionary) -> void:
+func _on_stage_completed(stage_id: int, rewards: Dictionary) -> void:
 	var prev_stage: int = maxi(int(_last_profile.get("highest_unlocked_stage", 1)), 1)
 	_last_profile["highest_unlocked_stage"] = maxi(prev_stage, stage_id + 1)
+	var raw_spell_ids: Variant = rewards.get("spell_ids", [])
+	if raw_spell_ids is Array:
+		var unlocked: Array = _last_profile.get("unlocked_spell_ids", []) as Array
+		for entry: Variant in raw_spell_ids as Array:
+			var sid: String = String(entry).strip_edges()
+			if sid.is_empty():
+				continue
+			if not (sid in unlocked):
+				unlocked.append(sid)
+			var sid_name := StringName(sid)
+			if is_instance_valid(spells_panel) and spells_panel.spell_book != null:
+				spells_panel.spell_book.unlock_spell(sid_name)
+			if is_instance_valid(fusion_panel) and fusion_panel.spell_book != null:
+				fusion_panel.spell_book.unlock_spell(sid_name)
+		_last_profile["unlocked_spell_ids"] = unlocked
+		if is_instance_valid(spells_panel):
+			spells_panel.refresh_ui()
+		if is_instance_valid(fusion_panel):
+			fusion_panel.refresh_ui()
 	_refresh_header_and_stages()

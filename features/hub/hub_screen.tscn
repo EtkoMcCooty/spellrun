@@ -63,7 +63,7 @@ theme_override_constants/separation = 14
 layout_mode = 2
 size_flags_horizontal = 3
 theme_type_variation = &"HeadingLabel"
-text = "SpellRun — Sanctuary Hub"
+text = "SpellRun"
 autowrap_mode = 3
 
 [node name="CurrencyBadge" type="PanelContainer" parent="SafeMargin/MainLayout/HeaderCard/HeaderRow"]
@@ -81,28 +81,28 @@ layout_mode = 2
 theme_override_constants/separation = 8
 
 [node name="StagesTabButton" type="Button" parent="SafeMargin/MainLayout/HeaderCard/HeaderRow/NavTabs"]
-custom_minimum_size = Vector2(108, 48)
+custom_minimum_size = Vector2(96, 48)
 layout_mode = 2
 theme_type_variation = &"TabButtonActive"
 text = "Stages"
 
 [node name="GearTabButton" type="Button" parent="SafeMargin/MainLayout/HeaderCard/HeaderRow/NavTabs"]
-custom_minimum_size = Vector2(128, 48)
+custom_minimum_size = Vector2(96, 48)
 layout_mode = 2
 theme_type_variation = &"TabButton"
-text = "Gear Loadout"
+text = "Gear"
 
 [node name="SpellsTabButton" type="Button" parent="SafeMargin/MainLayout/HeaderCard/HeaderRow/NavTabs"]
-custom_minimum_size = Vector2(108, 48)
+custom_minimum_size = Vector2(96, 48)
 layout_mode = 2
 theme_type_variation = &"TabButton"
 text = "Spells"
 
 [node name="FusionTabButton" type="Button" parent="SafeMargin/MainLayout/HeaderCard/HeaderRow/NavTabs"]
-custom_minimum_size = Vector2(128, 48)
+custom_minimum_size = Vector2(96, 48)
 layout_mode = 2
 theme_type_variation = &"TabButton"
-text = "Spell Fusion"
+text = "Fusion"
 
 [node name="BodyStack" type="Control" parent="SafeMargin/MainLayout"]
 layout_mode = 2
@@ -129,26 +129,20 @@ theme_override_constants/separation = 14
 [node name="StagesHeader" type="Label" parent="SafeMargin/MainLayout/BodyStack/StagesPanel/StagesCard/StagesColumn"]
 layout_mode = 2
 theme_type_variation = &"HeadingLabel"
-text = "Select Stage"
-
-[node name="StagesSubtitle" type="Label" parent="SafeMargin/MainLayout/BodyStack/StagesPanel/StagesCard/StagesColumn"]
-layout_mode = 2
-theme_type_variation = &"MutedLabel"
-text = "Choose an expedition stage to test your equipped gear and active spells."
-autowrap_mode = 3
+text = "Stages"
 
 [node name="Stage1Button" type="Button" parent="SafeMargin/MainLayout/BodyStack/StagesPanel/StagesCard/StagesColumn"]
 custom_minimum_size = Vector2(0, 68)
 layout_mode = 2
 theme_type_variation = &"PrimaryButton"
-text = "Stage 1: Mossbound Ruins (Enter)"
+text = "Stage 1 — Mossbound Ruins"
 
 [node name="Stage2Button" type="Button" parent="SafeMargin/MainLayout/BodyStack/StagesPanel/StagesCard/StagesColumn"]
 custom_minimum_size = Vector2(0, 68)
 layout_mode = 2
 theme_type_variation = &"PrimaryButton"
 disabled = true
-text = "Stage 2: Obsidian Spire (Locked — Clear Stage 1)"
+text = "Stage 2 — Obsidian Spire (Locked)"
 
 [node name="SummaryCard" type="PanelContainer" parent="SafeMargin/MainLayout/BodyStack/StagesPanel"]
 layout_mode = 2
@@ -162,13 +156,7 @@ theme_override_constants/separation = 12
 [node name="SummaryHeader" type="Label" parent="SafeMargin/MainLayout/BodyStack/StagesPanel/SummaryCard/SummaryColumn"]
 layout_mode = 2
 theme_type_variation = &"HeadingLabel"
-text = "Mage Build Summary"
-
-[node name="SummarySubtitle" type="Label" parent="SafeMargin/MainLayout/BodyStack/StagesPanel/SummaryCard/SummaryColumn"]
-layout_mode = 2
-theme_type_variation = &"MutedLabel"
-text = "Current attributes derived from equipped gear and active spell slots."
-autowrap_mode = 3
+text = "Mage Build"
 
 [node name="SummaryLabel" type="Label" parent="SafeMargin/MainLayout/BodyStack/StagesPanel/SummaryCard/SummaryColumn"]
 layout_mode = 2

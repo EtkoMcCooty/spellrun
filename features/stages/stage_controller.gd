@@ -277,16 +277,38 @@ func _on_boss_defeated(boss_id: StringName, boss_rewards: Dictionary) -> void:
 				seen_gear[clean_id] = true
 				combined_gear.append(clean_id)
 
+	var combined_spells: Array[String] = []
+	var seen_spells: Dictionary[String, bool] = {}
+	var raw_boss_spells: Variant = boss_rewards.get("spell_ids", [])
+	if raw_boss_spells is Array:
+		for s_entry: Variant in raw_boss_spells as Array:
+			var sid: String = String(s_entry).strip_edges()
+			if not sid.is_empty() and not seen_spells.has(sid):
+				seen_spells[sid] = true
+				combined_spells.append(sid)
+	if config != null:
+		for s_id: String in config.completion_spell_ids:
+			var clean_sid: String = s_id.strip_edges()
+			if not clean_sid.is_empty() and not seen_spells.has(clean_sid):
+				seen_spells[clean_sid] = true
+				combined_spells.append(clean_sid)
+
 	var reward_payload: Dictionary = {
 		"currency": total_currency,
 		"gear_ids": combined_gear,
+		"spell_ids": combined_spells,
 	}
 	_emit_victory_events(boss_id, total_currency, reward_payload)
 	_set_combat_active(false)
-	_show_outcome(
-		"Stage %d Cleared!" % get_stage_id(),
-		"Earned %d currency and %d gear drop(s)." % [total_currency, combined_gear.size()],
+	var outcome_detail: String = (
+		"Earned %d currency and %d gear drop(s)." % [total_currency, combined_gear.size()]
 	)
+	if not combined_spells.is_empty():
+		outcome_detail = (
+			"Earned %d currency, %d gear drop(s), and %d new spell(s)!"
+			% [total_currency, combined_gear.size(), combined_spells.size()]
+		)
+	_show_outcome("Stage %d Cleared!" % get_stage_id(), outcome_detail)
 
 
 func _on_player_defeated() -> void:

@@ -67,7 +67,7 @@ theme_override_constants/separation = 8
 [node name="RecipesHeader" type="Label" parent="SafeMargin/MainLayout/ContentColumns/RecipesColumn"]
 layout_mode = 2
 theme_type_variation = &"SubheadingLabel"
-text = "Fusion Recipes"
+text = "Discovered Recipes"
 
 [node name="RecipeScroll" type="ScrollContainer" parent="SafeMargin/MainLayout/ContentColumns/RecipesColumn"]
 layout_mode = 2
@@ -77,6 +77,12 @@ size_flags_vertical = 3
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 8
+
+[node name="DiscoveryHintLabel" type="Label" parent="SafeMargin/MainLayout/ContentColumns/RecipesColumn"]
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+text = "Clear Stage 1 & Stage 2 to unlock more spells and recipes."
+autowrap_mode = 3
 
 [node name="PreviewCard" type="PanelContainer" parent="SafeMargin/MainLayout/ContentColumns"]
 layout_mode = 2

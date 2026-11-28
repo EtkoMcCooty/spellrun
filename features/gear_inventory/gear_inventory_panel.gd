@@ -22,6 +22,7 @@ var inventory: GearInventory = null
 var selected_slot: int = int(GearItemResource.GearSlot.WEAPON)
 var selected_candidate_id: StringName = &""
 
+var _is_embedded: bool = false
 var _bound_viewport: Viewport = null
 var _button_tweens: Dictionary[int, Tween] = {}
 var _candidate_bindings: Array[Dictionary] = []
@@ -30,8 +31,9 @@ var _robe_slot_cb: Callable = select_slot.bind(int(GearItemResource.GearSlot.ROB
 var _hat_slot_cb: Callable = select_slot.bind(int(GearItemResource.GearSlot.HAT))
 
 @onready var safe_margin: MarginContainer = get_node("SafeMargin") as MarginContainer
+@onready var header_card: Control = get_node_or_null("SafeMargin/MainLayout/HeaderCard") as Control
 @onready var gear_icon_rect: TextureRect = (
-	get_node(HEADER_ROW_PATH + "IconFrame/GearIconRect") as TextureRect
+	get_node(STATS_COL_PATH + "StatsHeaderRow/IconFrame/GearIconRect") as TextureRect
 )
 @onready var weapon_slot_button: Button = get_node(SLOTS_COL_PATH + "WeaponSlotButton") as Button
 @onready var robe_slot_button: Button = get_node(SLOTS_COL_PATH + "RobeSlotButton") as Button
@@ -86,10 +88,19 @@ func _ready() -> void:
 	_ensure_inventory()
 	_sync_default_candidate_for_slot(selected_slot)
 	_connect_controls()
+	if is_instance_valid(header_card):
+		header_card.visible = not _is_embedded
 	_sync_display_safe_area()
 	refresh_ui()
 	if is_instance_valid(weapon_slot_button) and weapon_slot_button.is_visible_in_tree():
 		weapon_slot_button.grab_focus()
+
+
+func set_embedded_mode(embedded: bool) -> void:
+	_is_embedded = embedded
+	if is_instance_valid(header_card):
+		header_card.visible = not embedded
+	_sync_display_safe_area()
 
 
 func _exit_tree() -> void:
@@ -237,10 +248,10 @@ func _update_slot_button_labels(inv: GearInventory) -> void:
 		var slot: int = entry[1] as int
 		if not is_instance_valid(btn):
 			continue
-		var prefix: String = "> " if slot == selected_slot else ""
 		var equipped: GearItemResource = inv.get_equipped_item(slot)
 		var eq_name: String = equipped.display_name if equipped != null else "Empty"
-		btn.text = "%s%s: %s" % [prefix, SLOT_LABELS.get(slot, "Slot"), eq_name]
+		btn.theme_type_variation = &"TabButtonActive" if slot == selected_slot else &""
+		btn.text = "%s: %s" % [SLOT_LABELS.get(slot, "Slot"), eq_name]
 
 
 func _rebuild_candidate_list(inv: GearInventory) -> void:
@@ -295,8 +306,8 @@ func _make_candidate_button(item: GearItemResource, equipped_id: StringName) -> 
 	if item.id == equipped_id:
 		tags.append("Equipped")
 	if item.id == selected_candidate_id:
-		tags.append("Selected")
-	var suffix: String = " [%s]" % ", ".join(tags) if not tags.is_empty() else ""
+		btn.theme_type_variation = &"TabButtonActive"
+	var suffix: String = "  •  %s" % ", ".join(tags) if not tags.is_empty() else ""
 	btn.text = "%s%s" % [item.display_name, suffix]
 	return btn
 
@@ -361,6 +372,9 @@ func _sync_display_safe_area() -> void:
 		safe_margin if is_instance_valid(safe_margin) else get_node_or_null("SafeMargin")
 		as MarginContainer
 	)
+	if _is_embedded and is_instance_valid(container):
+		SafeAreaHelpers.set_margins(container, MIN_EDGE_MARGIN, 4, MIN_EDGE_MARGIN, 4)
+		return
 	SafeAreaHelpers.sync_from_display(container, self, MIN_EDGE_MARGIN, true)
 
 

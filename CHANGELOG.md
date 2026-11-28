@@ -4,6 +4,10 @@ All notable user-facing changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- hotfix: Made Arcane Nova and Storm Lance unlockable by clearing Stage 1 and Stage 2, ensuring every spell and fusion recipe can be unlocked through gameplay.
+- hotfix: Updated the Spells tab to show only your unlocked spells and filtered the Fusion tab to recipes available from your unlocked spells.
+- Decluttered the Sanctuary Hub by removing duplicate inner headers and subtitles, shortening tab labels, and streamlining each screen for mobile navigation.
+
 ## [v1.1.0] - 2026-11-28
 
 - Redesigned the Sanctuary Hub and all of its tabs (Stages, Gear Loadout, Spells, and Spell Fusion) with a bright light-blue and white arcane look, rounded card panels, a currency pill badge, clearer active-tab highlights, and responsive button feedback.

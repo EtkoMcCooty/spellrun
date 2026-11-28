@@ -14,3 +14,4 @@ extends Resource
 @export var boss_scene_path: String = "res://features/bosses/stage_1_boss.tscn"
 @export_range(0, 9999, 1, "or_greater") var completion_currency: int = 25
 @export var completion_gear_ids: Array[String] = []
+@export var completion_spell_ids: Array[String] = []

@@ -25,6 +25,7 @@ func get_reward_bundle() -> Dictionary:
 	return {
 		"currency": 60,
 		"gear_ids": ["wand_storm"],
+		"spell_ids": ["arcane_nova"],
 	}
 
 
