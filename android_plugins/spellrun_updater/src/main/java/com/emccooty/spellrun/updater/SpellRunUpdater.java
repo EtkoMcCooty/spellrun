@@ -1,8 +1,10 @@
 package com.emccooty.spellrun.updater;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
@@ -44,7 +46,11 @@ public final class SpellRunUpdater extends GodotPlugin {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
             return true;
         }
-        return activity.getPackageManager().canRequestPackageInstalls();
+        PackageManager packageManager = activity.getPackageManager();
+        if (packageManager == null) {
+            return false;
+        }
+        return packageManager.canRequestPackageInstalls();
     }
 
     @UsedByGodot
@@ -80,6 +86,9 @@ public final class SpellRunUpdater extends GodotPlugin {
         }
 
         Context context = activity.getApplicationContext();
+        if (context == null) {
+            context = activity;
+        }
         try {
             File canonicalApk = new File(apkPath.trim()).getCanonicalFile();
             if (!canonicalApk.isFile()) {
@@ -104,8 +113,14 @@ public final class SpellRunUpdater extends GodotPlugin {
                     Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
             activity.startActivity(installIntent);
             return true;
-        } catch (IOException | IllegalArgumentException | SecurityException err) {
+        } catch (IOException
+                | IllegalArgumentException
+                | ActivityNotFoundException
+                | SecurityException err) {
             Log.e(TAG, "Failed to launch Android APK installer", err);
+            return false;
+        } catch (RuntimeException err) {
+            Log.e(TAG, "Unexpected runtime failure launching Android APK installer", err);
             return false;
         }
     }
