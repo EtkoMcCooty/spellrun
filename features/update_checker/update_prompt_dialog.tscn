@@ -1,0 +1,83 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://features/update_checker/update_prompt_dialog.gd" id="1_dialog"]
+
+[node name="UpdatePromptDialog" type="Control"]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+script = ExtResource("1_dialog")
+
+[node name="DimBackdrop" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.03, 0.06, 0.14, 0.65)
+
+[node name="SafeMargin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 24
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 24
+
+[node name="CenterHolder" type="CenterContainer" parent="SafeMargin"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="DialogCard" type="PanelContainer" parent="SafeMargin/CenterHolder"]
+custom_minimum_size = Vector2(460, 0)
+layout_mode = 2
+
+[node name="CardMargin" type="MarginContainer" parent="SafeMargin/CenterHolder/DialogCard"]
+layout_mode = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 20
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 20
+
+[node name="CardBody" type="VBoxContainer" parent="SafeMargin/CenterHolder/DialogCard/CardMargin"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="TitleLabel" type="Label" parent="SafeMargin/CenterHolder/DialogCard/CardMargin/CardBody"]
+layout_mode = 2
+text = "Update Available"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="MessageLabel" type="Label" parent="SafeMargin/CenterHolder/DialogCard/CardMargin/CardBody"]
+layout_mode = 2
+text = "A new version of SpellRun is ready to download."
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="ActionsRow" type="HBoxContainer" parent="SafeMargin/CenterHolder/DialogCard/CardMargin/CardBody"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="LaterButton" type="Button" parent="SafeMargin/CenterHolder/DialogCard/CardMargin/CardBody/ActionsRow"]
+custom_minimum_size = Vector2(140, 48)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Later"
+
+[node name="UpdateButton" type="Button" parent="SafeMargin/CenterHolder/DialogCard/CardMargin/CardBody/ActionsRow"]
+custom_minimum_size = Vector2(160, 48)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Update"
