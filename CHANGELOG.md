@@ -4,10 +4,10 @@ All notable user-facing changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [v1.1.0] - 2026-11-28
+
 - Redesigned the Sanctuary Hub and all of its tabs (Stages, Gear Loadout, Spells, and Spell Fusion) with a bright light-blue and white arcane look, rounded card panels, a currency pill badge, clearer active-tab highlights, and responsive button feedback.
-
 - Added an automatic startup update check that notifies you when a newer version of SpellRun is available to download, while staying silent and fully playable offline.
-
 - Added a dedicated Spells tab in the Sanctuary Hub so you can browse all unlocked base and fused spells, inspect their stats, and freely equip or swap them between your two active combat slots.
 
 ## [v1.0.0] - 2026-11-26
