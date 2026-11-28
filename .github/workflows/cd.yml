@@ -141,18 +141,20 @@ jobs:
           KEYSTORE_PATH="${RUNNER_TEMP}/spellrun-release.keystore"
           printf '%s' "${ANDROID_KEYSTORE_BASE64}" | tr -d '[:space:]' | base64 --decode > "${KEYSTORE_PATH}"
           mkdir -p .godot
-          KEYSTORE_PATH="${KEYSTORE_PATH}" uv run python -c '
-          import json, os
+          KEYSTORE_PATH="${KEYSTORE_PATH}" uv run python - <<'PY'
+          import json
+          import os
           from pathlib import Path
+
           lines = [
               "[preset.0.options]",
               "",
-              f"keystore/release={json.dumps(os.environ[\"KEYSTORE_PATH\"])}",
-              f"keystore/release_user={json.dumps(os.environ[\"ANDROID_KEYSTORE_USER\"])}",
-              f"keystore/release_password={json.dumps(os.environ[\"ANDROID_KEYSTORE_PASSWORD\"])}",
+              "keystore/release=" + json.dumps(os.environ["KEYSTORE_PATH"]),
+              "keystore/release_user=" + json.dumps(os.environ["ANDROID_KEYSTORE_USER"]),
+              "keystore/release_password=" + json.dumps(os.environ["ANDROID_KEYSTORE_PASSWORD"]),
           ]
           Path(".godot/export_credentials.cfg").write_text("\n".join(lines) + "\n", encoding="utf-8")
-          '
+          PY
 
       - name: Export signed Android release APK & checksum
         shell: bash
