@@ -134,6 +134,46 @@
 
 ---
 
+## 3.6 Incremental Features (v1.2.0)
+
+### Feature 9: In-App APK Self-Updater & Manual Update Check
+- **Objective:** Replace browser redirects on Android with an in-app update flow that downloads verified release `.apk` and `.sha256` assets directly inside SpellRun, verifies cryptographic integrity, and launches Android's native in-place package installer overlay, alongside a compact manual **"Updates"** trigger in the Sanctuary Hub header.
+- *As a mobile player sideloading SpellRun on Android, I want to check for updates and download and trigger installation of new releases directly inside the app so that I can update in-place without switching to a browser or file manager while preserving my local save data.*
+- **Scope Note:** Non-rooted Android always presents the OS package installer confirmation sheet (`REQUEST_INSTALL_PACKAGES` + `FileProvider`) and requires a one-time *"Install unknown apps"* permission toggle; `v1.2.0` must be sideloaded once to bootstrap the native updater plugin, after which subsequent releases update in-place ([ADR-0006](adr/0006-in-app-apk-self-updater.md)). Non-Android builds cleanly retain verified `OS.shell_open()` fallback. Stale cached `.apk` files under `user://updates/` are cleaned up automatically on subsequent launches.
+- **Acceptance Criteria:**
+  ```gherkin
+  Feature: In-App APK Self-Updater and Manual Update Check
+    Scenario: Player downloads, verifies, and launches an in-place APK update inside SpellRun
+      Given the app is running version "1.2.0" on Android with install permission granted
+      And the latest GitHub Release "v1.2.1" attaches valid allowlisted ".apk" and ".apk.sha256" assets
+      When the player taps "Update" in UpdatePromptDialog
+      Then UpdateDownloader downloads the ".apk" and ".apk.sha256" files into "user://updates/" while displaying live progress
+      And UpdateDownloader verifies the downloaded APK digest via SHA-256 against the ".apk.sha256" artefact
+      And NativeUpdaterBridge triggers Android's native package installer sheet directly over SpellRun without opening a browser
+      And existing local progress in "user://save_data.json" remains preserved across the update
+
+    Scenario: First-time Android install permission missing
+      Given the player has downloaded and SHA-256-verified the latest APK into "user://updates/"
+      And Android reports that "Install unknown apps" permission is disabled for SpellRun
+      When SpellRun prepares to launch the native installer
+      Then UpdatePromptDialog guides the player to Android's "Install unknown apps" settings screen for SpellRun
+      And once permission is granted, tapping "Install" launches the native installer using the already-verified APK without re-downloading
+
+    Scenario: Player triggers a manual update check from the Sanctuary Hub header
+      Given the player is on the Sanctuary Hub header
+      When the player taps the compact "Updates" button
+      Then SpellRun runs a fresh GitHub Releases check and displays clear in-app status ("Checking...", "Up to date (vX.Y.Z)", "Update Available", or offline status) without cluttering the hub
+
+    Scenario: Download failure, cancellation, checksum mismatch, or off-domain asset is handled safely
+      Given a download fails, is cancelled by the user, exceeds safe size limits, fails SHA-256 verification, or has an off-domain asset URL
+      When verification or transfer completes or aborts
+      Then any partial or corrupt files in "user://updates/" are deleted cleanly
+      And Android displays a non-blocking retry or dismiss message without leaving corrupt packages or breaking offline gameplay
+      And non-Android platforms gracefully fall back to opening the allowlisted release URL via OS.shell_open()
+  ```
+
+---
+
 ## 4. Production Non-Functional Requirements & Gherkin Acceptance Criteria
 
 ### NFR-1: Save Migration & Backup Resilience (`v1 -> v2` + `.bak`)
@@ -183,7 +223,7 @@
 - **Technical Constraints:**
   - Godot Engine `4.7.2.stable` (GDScript 2.0, Mobile renderer), 60 FPS target on mid-range Android devices.
   - Android-first `.apk` export using OpenJDK 17 and API 36 baseline; automated signed GitHub Releases (`.github/workflows/cd.yml`) + direct `.apk` sideloading.
-  - 100% offline-capable gameplay and saves with zero PII collection; only an optional, non-blocking startup check against the public GitHub Releases API ([ADR-0005](adr/0005-non-blocking-startup-update-check.md)).
+  - 100% offline-capable gameplay and saves with zero PII collection; only an optional, non-blocking release check and SHA-256-verified in-app APK self-updater via Gradle build against public GitHub Releases ([ADR-0005](adr/0005-non-blocking-startup-update-check.md), [ADR-0006](adr/0006-in-app-apk-self-updater.md)).
   - Visual 2D assets authored/rendered via `blender` MCP (plus verified deterministic icon generation); scenes authored/validated via `godot` MCP.
 - **Deferred Future Scope (`v2+`):**
   - Cloud saves, user accounts, or cross-device synchronisation.

@@ -1,6 +1,6 @@
 # Project Roadmap & Execution Ledger (Vertical Slice Architecture)
 
-> **Overall Progress:** 11 / 11 tasks completed (100%)  
+> **Overall Progress:** 11 / 13 tasks completed (85%)  
 > **Last Updated:** 2026-11-28  
 
 ---
@@ -37,3 +37,8 @@ Give SpellRun a cohesive, modern light-blue and white arcane UI across the Sanct
 - [x] [spell-loadout-slice] Dedicated Spells Tab & Active Spell Equipping: Build `SpellLoadoutPanel` (`features/combat_spells/spell_loadout_panel.tscn` / `.gd`) integrated as a dedicated `Spells` tab in `HubScreen` (`Stages | Gear | Spells | Fusion`) so players can inspect all unlocked base and fused spells, assign/swap them across Active Slot 1 & Slot 2 with clean validation, persist via `SaveProfile` v2, and carry loadouts into Stage 1 & Stage 2 combat *(PRD Feature 6)*.
 - [x] [startup-update-check] Non-Blocking Startup Update Notification: Implement `features/update_checker/` (`UpdateChecker` querying public GitHub `/releases/latest` once per launch with silent offline fallback + `UpdatePromptDialog` modal on Sanctuary Hub with "Update" and "Later" actions), enable `permissions/internet=true` in `export_presets.cfg`, and sync `application/config/version` in `project.godot` *(PRD Feature 8, ADR-0005)*.
 - [x] [hub-ui-overhaul] Light-Blue & White Arcane Sanctuary Hub UI Overhaul: Create a shared Godot `Theme` (`shared/theme/arcane_theme.tres` + `StyleBoxFlat` cards, pills, and tactile buttons) in a bright light-blue and white magical palette and apply it across `HubScreen` and all four Hub tabs (`Stages`, `Gear`, `Spells`, `Fusion`) with clear active-tab indication, currency badge, card hierarchy, safe-area margins, and `>= 48x48px` touch targets *(PRD Feature 7; in-stage `TouchHUD` restyle deferred)*.
+
+### Milestone 5: In-App APK Self-Updater
+Enable in-place Android updates directly inside SpellRun via verified in-app `.apk` + `.sha256` downloading, native Android package installer launching, and an on-demand manual check button in the Sanctuary Hub header.
+- [ ] [in-app-update-downloader] In-App APK Downloader, SHA-256 Verification & Hub Manual Update UI: Extend `UpdateChecker` to parse and allowlist GitHub Release `.apk` and `.apk.sha256` asset URLs and support manual checks; build `UpdateDownloader` (streaming `user://updates/` download, live progress, cancel/retry, `HashingContext.HASH_SHA256` verification, startup stale-APK cleanup) and `NativeUpdaterBridge` (`SpellRunUpdater` singleton wrapper with browser fallback); upgrade `UpdatePromptDialog` and add a compact manual `Updates` button in the `HubScreen` header with full headless SceneTree tests *(PRD Feature 9, ADR-0006)*.
+- [ ] [android-apk-installer-plugin] Native Android v2 Installer Plugin, Gradle Export & CD Pipeline: Author lightweight Java Godot v2 Android plugin under `android_plugins/spellrun_updater/` (`SpellRunUpdater` with `REQUEST_INSTALL_PACKAGES`, `FileProvider` scoped to `updates/`, install-permission check & Settings launcher, and `ACTION_VIEW` `content://` APK installer), enable `gradle_build/use_gradle_build=true` in `export_presets.cfg`, update `.github/workflows/cd.yml` with Android SDK setup and deterministic Gradle template overlay, and add automated plugin/manifest/preset verification tests *(PRD Feature 9, ADR-0006)*.
