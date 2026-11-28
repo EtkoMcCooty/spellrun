@@ -1,6 +1,6 @@
 # Project Roadmap & Execution Ledger (Vertical Slice Architecture)
 
-> **Overall Progress:** 9 / 10 tasks completed (90%)  
+> **Overall Progress:** 9 / 11 tasks completed (82%)  
 > **Last Updated:** 2026-11-28  
 
 ---
@@ -35,4 +35,5 @@ Verify the full cross-slice loop in headless CI, tune mobile game feel and lands
 ### Milestone 4: Hub UI Overhaul & Spell Loadout (v1.1.0)
 Give SpellRun a cohesive, modern light-blue and white arcane UI across the Sanctuary Hub and let players freely browse and equip any unlocked base or fused spell into their 2 active combat slots.
 - [x] [spell-loadout-slice] Dedicated Spells Tab & Active Spell Equipping: Build `SpellLoadoutPanel` (`features/combat_spells/spell_loadout_panel.tscn` / `.gd`) integrated as a dedicated `Spells` tab in `HubScreen` (`Stages | Gear | Spells | Fusion`) so players can inspect all unlocked base and fused spells, assign/swap them across Active Slot 1 & Slot 2 with clean validation, persist via `SaveProfile` v2, and carry loadouts into Stage 1 & Stage 2 combat *(PRD Feature 6)*.
+- [ ] [startup-update-check] Non-Blocking Startup Update Notification: Implement `features/update_checker/` (`UpdateChecker` querying public GitHub `/releases/latest` once per launch with silent offline fallback + `UpdatePromptDialog` modal on Sanctuary Hub with "Update" and "Later" actions), enable `permissions/internet=true` in `export_presets.cfg`, and sync `application/config/version` in `project.godot` *(PRD Feature 8, ADR-0005)*.
 - [ ] [hub-ui-overhaul] Light-Blue & White Arcane Sanctuary Hub UI Overhaul: Create a shared Godot `Theme` (`shared/theme/arcane_theme.tres` + `StyleBoxFlat` cards, pills, and tactile buttons) in a bright light-blue and white magical palette and apply it across `HubScreen` and all four Hub tabs (`Stages`, `Gear`, `Spells`, `Fusion`) with clear active-tab indication, currency badge, card hierarchy, safe-area margins, and `>= 48x48px` touch targets *(PRD Feature 7; in-stage `TouchHUD` restyle deferred)*.

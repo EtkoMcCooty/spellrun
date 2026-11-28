@@ -70,7 +70,8 @@ res://
 │   ├── stages/                    # Stage 1 & Stage 2 TileMapLayer scenes, enemy waves, transitions
 │   ├── bosses/                    # @abstract BossBase + Stage 1 & Stage 2 boss encounters
 │   ├── touch_hud/                 # Landscape VirtualJoystick + spell/jump/dodge buttons + safe-area margins
-│   └── save_system/               # Offline user:// save/load serialiser with starter fallback
+│   ├── save_system/               # Offline user:// save/load serialiser with starter fallback
+│   └── update_checker/            # Non-blocking startup GitHub Releases check (HTTPRequest + SemVer comparator + UpdatePromptDialog)
 └── tests/
     ├── test_runner.gd             # Headless SceneTree test runner exiting 0/1 explicitly
     ├── unit/                      # Slice unit tests + test_release_assets.gd (icons & preset hygiene)
@@ -132,6 +133,11 @@ All core RPG maths (`MageStats`, `GearItemResource`, `SpellResource`, `SpellFusi
 ### 3.4 Shared UI Theme Contract
 - **`res://shared/theme/arcane_theme.tres`:** Shared Godot `Theme` implementing a bright light-blue and white arcane colour palette (frost-white card surfaces, sky/cerulean-blue accents, high-contrast deep-navy typography, rounded `StyleBoxFlat` cards/pills/buttons, clear active-tab state, and `>= 48x48px` touch targets) applied across `HubScreen` and all four Sanctuary Hub tabs (`Stages`, `Gear`, `Spells`, `Fusion`). In-stage `TouchHUD` and stage overlays remain scoped separately.
 
+### 3.5 Startup Update Check Contract (`features/update_checker/`)
+- **Version & Permission Baseline:** `project.godot` tracks `application/config/version` aligned with `export_presets.cfg` (`version/name`) and SemVer release tags; `export_presets.cfg` enables `permissions/internet=true` solely for the non-blocking startup check ([ADR-0005](adr/0005-non-blocking-startup-update-check.md)).
+- **`UpdateChecker` (`RefCounted` / `Node`):** Performs at most one unauthenticated HTTPS `GET` per launch to `https://api.github.com/repos/EtkoMcCooty/spellrun/releases/latest` (`User-Agent` header, `5.0s` timeout), ignores drafts and pre-releases, parses/compares SemVer (`major.minor.patch`), validates `html_url` strictly against `https://github.com/EtkoMcCooty/spellrun/`, and fails silently on offline/error/rate-limit states.
+- **`UpdatePromptDialog` (`Control`):** Modal overlay mounted on startup over the Sanctuary Hub when a newer release is confirmed, showing current vs latest version with **"Update"** (opens verified URL via `OS.shell_open()`) and **"Later"** (dismisses for the current app session).
+
 ---
 
 ## 4. CI/CD Environment & Deployment Secrets
@@ -147,7 +153,7 @@ All core RPG maths (`MageStats`, `GearItemResource`, `SpellResource`, `SpellFusi
     6. Headless boot smoke check (`godot --headless --path . --quit-after 60`).
 - **Continuous Delivery (`.github/workflows/cd.yml` — Active via `sdlc-cd`):**
   - Triggered on SemVer tags (`v*.*.*`) and manual `workflow_dispatch` (`tag` input), running on `ubuntu-26.04` with least-privilege permissions (`contents: read` at workflow level; `contents: write` scoped strictly to the `release` job).
-  - **`build-release` job:** Resolves and validates the SemVer tag via `env:`, re-runs all lint, `--import`, integrity, test, and `--quit-after 60` gates, sets up OpenJDK `17` (`actions/setup-java@v6`) and Godot `4.7.2` export templates (`chickensoft-games/setup-godot@v2` `include-templates: true`), decodes the keystore and generates ephemeral `.godot/export_credentials.cfg` (`keystore/release`, `keystore/release_user`, `keystore/release_password`), exports signed `build/android/spellrun-<tag>.apk` + `.sha256`, cleans up signing credentials unconditionally (`if: always()`), and uploads artefacts via `actions/upload-artifact@v7`.
+  - **`build-release` job:** Resolves and validates the SemVer tag via `env:`, re-runs all lint, `--import`, integrity, test, and `--quit-after 60` gates, sets up OpenJDK `17` (`actions/setup-java@v6`) and Godot `4.7.2` export templates (`chickensoft-games/setup-godot@v2` `include-templates: true`), decodes the keystore and generates ephemeral `.godot/export_credentials.cfg` (`keystore/release`, `keystore/release_user`, `keystore/release_password`), exports signed `build/android/spellrun-<tag>.apk` + `.sha256`, cleans up signing credentials unconditionally (`if: always()`), and uploads artefacts via `actions/upload-artifact@v7`. Release version bumps (`sdlc-ship`) keep `project.godot` `application/config/version` and `export_presets.cfg` `version/name` synchronised with the SemVer tag.
   - **`release` job (`needs: build-release`):** Checks out full Git history (`fetch-depth: 0`), downloads artefacts via `actions/download-artifact@v8`, extracts release notes using the 3-tier `CHANGELOG.md`-first + sanitised git commit fallback, and publishes the GitHub Release via `softprops/action-gh-release@v3`.
 - **Required GitHub Repository Secrets (`.github/workflows/cd.yml`):**
   - `ANDROID_KEYSTORE_BASE64`: Base64-encoded Android release `.keystore` / `.jks` file.

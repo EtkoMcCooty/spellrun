@@ -106,6 +106,32 @@
       Then all text maintains high contrast on frost-white and sky-blue surfaces with zero overlapping or clipped controls
   ```
 
+### Feature 8: Startup Update Notification
+- **Objective:** Automatically check once on app startup whether a newer public GitHub Release of SpellRun exists and display a non-blocking modal prompt so phone sideload testers immediately know when an updated `.apk` is available.
+- *As a mobile player and APK sideload tester, I want SpellRun to check for a newer release once on startup and show a clear update prompt when one is available so that I know when to install the latest build without breaking offline play.*
+- **Scope Note:** Uses an unauthenticated HTTPS `GET` to `https://api.github.com/repos/EtkoMcCooty/spellrun/releases/latest` (zero embedded secrets) with a short timeout and silent offline fallback ([ADR-0005](adr/0005-non-blocking-startup-update-check.md)).
+- **Acceptance Criteria:**
+  ```gherkin
+  Feature: Startup Update Notification
+    Scenario: Newer GitHub release triggers startup update modal
+      Given the app is running version "1.1.0" and starts on the Sanctuary Hub
+      When the background startup check receives a valid non-draft, non-prerelease GitHub Release tagged "v1.2.0" with an HTTPS URL under "https://github.com/EtkoMcCooty/spellrun/"
+      Then a modal popup dialog displays the current and latest versions with "Update" and "Later" buttons
+      And tapping "Update" opens the release page in the device browser
+      And tapping "Later" dismisses the modal for the current app launch
+
+    Scenario: Offline, timeout, rate-limit, or up-to-date state fails silently
+      Given the device is offline, the request times out, GitHub returns HTTP 403/404/5xx, or the latest tag matches or precedes the running version
+      When the startup check completes or fails
+      Then no error popup or blocking overlay appears
+      And the Sanctuary Hub and all gameplay slices remain 100% playable offline
+
+    Scenario: Unsafe or off-domain release URLs are rejected
+      Given the update endpoint returns malformed JSON or a non-HTTPS or off-domain URL
+      When the response is parsed
+      Then no update modal is displayed and no external URL is opened
+  ```
+
 ---
 
 ## 4. Production Non-Functional Requirements & Gherkin Acceptance Criteria
@@ -157,7 +183,7 @@
 - **Technical Constraints:**
   - Godot Engine `4.7.2.stable` (GDScript 2.0, Mobile renderer), 60 FPS target on mid-range Android devices.
   - Android-first `.apk` export using OpenJDK 17 and API 36 baseline; automated signed GitHub Releases (`.github/workflows/cd.yml`) + direct `.apk` sideloading.
-  - 100% offline-first; zero network dependencies or PII collection.
+  - 100% offline-capable gameplay and saves with zero PII collection; only an optional, non-blocking startup check against the public GitHub Releases API ([ADR-0005](adr/0005-non-blocking-startup-update-check.md)).
   - Visual 2D assets authored/rendered via `blender` MCP (plus verified deterministic icon generation); scenes authored/validated via `godot` MCP.
 - **Deferred Future Scope (`v2+`):**
   - Cloud saves, user accounts, or cross-device synchronisation.
