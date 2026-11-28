@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://features/hub/hub_screen.gd" id="1_hub"]
 [ext_resource type="PackedScene" path="res://features/gear_inventory/gear_inventory_panel.tscn" id="2_gear"]
 [ext_resource type="PackedScene" path="res://features/spell_fusion/spell_fusion_panel.tscn" id="3_fusion"]
+[ext_resource type="PackedScene" path="res://features/combat_spells/spell_loadout_panel.tscn" id="4_spells"]
 
 [node name="HubScreen" type="Control"]
 layout_mode = 3
@@ -67,6 +68,11 @@ custom_minimum_size = Vector2(140, 48)
 layout_mode = 2
 text = "Gear Loadout"
 
+[node name="SpellsTabButton" type="Button" parent="SafeMargin/MainLayout/HeaderRow/NavTabs"]
+custom_minimum_size = Vector2(120, 48)
+layout_mode = 2
+text = "Spells"
+
 [node name="FusionTabButton" type="Button" parent="SafeMargin/MainLayout/HeaderRow/NavTabs"]
 custom_minimum_size = Vector2(140, 48)
 layout_mode = 2
@@ -121,6 +127,10 @@ text = "Health: 135\nSpell Power: 18.0\nDefence: 6.0\nCast Speed: 1.05x"
 autowrap_mode = 3
 
 [node name="GearInventoryPanel" parent="SafeMargin/MainLayout/BodyStack" instance=ExtResource("2_gear")]
+visible = false
+layout_mode = 1
+
+[node name="SpellLoadoutPanel" parent="SafeMargin/MainLayout/BodyStack" instance=ExtResource("4_spells")]
 visible = false
 layout_mode = 1
 
