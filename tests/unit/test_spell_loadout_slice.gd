@@ -103,6 +103,19 @@ func test_spell_loadout_panel_scene_and_hydration() -> bool:
 			"UnlockedCountLabel must show 4 / 8 unlocked spells",
 		)
 
+	var list_box: VBoxContainer = panel.get(&"spell_list_container") as VBoxContainer
+	assert_not_null(list_box, "SpellLoadoutPanel must expose spell_list_container")
+	if list_box != null:
+		assert_eq(
+			list_box.get_child_count(),
+			4,
+			"Spell list must show only the 4 unlocked spells and hide locked spells",
+		)
+		assert_null(
+			list_box.get_node_or_null("SpellBtn_plasma_lance"),
+			"Locked spell plasma_lance must not appear in SpellListContainer",
+		)
+
 	panel.queue_free()
 	await tree.process_frame
 	return true
@@ -238,13 +251,20 @@ func test_slot_swap_and_locked_spell_rejection() -> bool:
 			"Swap must place firebolt into Slot 1",
 		)
 
+	var prev_selected: StringName = StringName(panel.get(&"selected_spell_id"))
 	panel.call(&"select_spell", &"plasma_lance")
-	var eq0_btn: Button = panel.get(&"equip_slot0_button") as Button
-	var eq1_btn: Button = panel.get(&"equip_slot1_button") as Button
-	if eq0_btn != null:
-		assert_true(eq0_btn.disabled, "Equip Slot 1 button must be disabled for locked spell")
-	if eq1_btn != null:
-		assert_true(eq1_btn.disabled, "Equip Slot 2 button must be disabled for locked spell")
+	assert_eq(
+		StringName(panel.get(&"selected_spell_id")),
+		prev_selected,
+		"Locked spell cannot be selected in loadout UI",
+	)
+	var list_box: VBoxContainer = panel.get(&"spell_list_container") as VBoxContainer
+	if list_box != null:
+		assert_eq(list_box.get_child_count(), 2, "Only the 2 starter unlocked spells are listed")
+		assert_null(
+			list_box.get_node_or_null("SpellBtn_plasma_lance"),
+			"Locked plasma_lance button must not be listed",
+		)
 
 	var locked_attempt: bool = bool(panel.call(&"equip_spell_to_slot", 0, &"plasma_lance"))
 	assert_false(locked_attempt, "Locked spell cannot be equipped")

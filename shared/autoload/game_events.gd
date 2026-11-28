@@ -22,7 +22,7 @@ signal currency_changed(new_balance: int, delta: int)
 signal stage_requested(stage_id: int)
 @warning_ignore("unused_signal")
 signal hub_requested
-## rewards keys: {"currency": int, "gear_ids": Array[String]}
+## rewards keys: {"currency": int, "gear_ids": Array[String], "spell_ids": Array[String]}
 @warning_ignore("unused_signal")
 signal stage_completed(stage_id: int, rewards: Dictionary)
 @warning_ignore("unused_signal")

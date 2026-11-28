@@ -13,6 +13,7 @@ const DETAIL_COL_PATH: String = "SafeMargin/MainLayout/ContentColumns/DetailCard
 var spell_book: SpellBook = null
 var selected_spell_id: StringName = &""
 
+var _is_embedded: bool = false
 var _status_message: String = ""
 var _bound_viewport: Viewport = null
 var _spell_bindings: Array[Dictionary] = []
@@ -20,13 +21,14 @@ var _button_tweens: Dictionary[int, Tween] = {}
 var _is_emitting_equip: bool = false
 
 @onready var safe_margin: MarginContainer = get_node("SafeMargin") as MarginContainer
+@onready var header_card: Control = get_node_or_null("SafeMargin/MainLayout/HeaderCard") as Control
 @onready var unlocked_count_label: Label = (
-	get_node("SafeMargin/MainLayout/HeaderCard/HeaderRow/UnlockedBadge/UnlockedCountLabel") as Label
+	get_node(SPELL_LIST_COL_PATH + "SpellListHeaderRow/UnlockedCountLabel") as Label
 )
 @onready
-var slot0_button: Button = get_node("SafeMargin/MainLayout/ActiveSlotsRow/Slot0Button") as Button
+var slot0_button: Button = get_node(DETAIL_COL_PATH + "ActiveSlotsRow/Slot0Button") as Button
 @onready
-var slot1_button: Button = get_node("SafeMargin/MainLayout/ActiveSlotsRow/Slot1Button") as Button
+var slot1_button: Button = get_node(DETAIL_COL_PATH + "ActiveSlotsRow/Slot1Button") as Button
 @onready var spell_list_container: VBoxContainer = (
 	get_node(SPELL_LIST_COL_PATH + "SpellListScroll/SpellListContainer") as VBoxContainer
 )
@@ -53,8 +55,17 @@ func _ready() -> void:
 	_sync_default_selected_spell()
 	_connect_controls()
 	_connect_events()
+	if is_instance_valid(header_card):
+		header_card.visible = not _is_embedded
 	_sync_display_safe_area()
 	refresh_ui()
+
+
+func set_embedded_mode(embedded: bool) -> void:
+	_is_embedded = embedded
+	if is_instance_valid(header_card):
+		header_card.visible = not embedded
+	_sync_display_safe_area()
 
 
 func _exit_tree() -> void:
@@ -89,7 +100,7 @@ func apply_save_dictionary(profile_dict: Dictionary) -> void:
 
 func select_spell(spell_id: StringName) -> void:
 	var book: SpellBook = _ensure_spell_book()
-	if spell_id != &"" and not book.has_spell(spell_id):
+	if spell_id != &"" and (not book.has_spell(spell_id) or not book.is_unlocked(spell_id)):
 		return
 	selected_spell_id = spell_id
 	_status_message = ""
@@ -167,14 +178,18 @@ func _ensure_spell_book() -> SpellBook:
 
 func _sync_default_selected_spell() -> void:
 	var book: SpellBook = _ensure_spell_book()
-	if selected_spell_id != &"" and book.has_spell(selected_spell_id):
+	if (
+		selected_spell_id != &""
+		and book.has_spell(selected_spell_id)
+		and book.is_unlocked(selected_spell_id)
+	):
 		return
 	var first_eq: SpellResource = book.get_equipped_spell(0)
-	if first_eq != null:
+	if first_eq != null and book.is_unlocked(first_eq.id):
 		selected_spell_id = first_eq.id
 		return
-	var all_spells: Array[SpellResource] = book.get_all_catalogue_spells()
-	selected_spell_id = all_spells[0].id if not all_spells.is_empty() else &""
+	var unlocked_ids: Array[StringName] = book.get_unlocked_ids()
+	selected_spell_id = unlocked_ids[0] if not unlocked_ids.is_empty() else &""
 
 
 func _refresh_header_and_active_slots(book: SpellBook) -> void:
@@ -209,10 +224,11 @@ func _rebuild_spell_list(book: SpellBook) -> void:
 	var eq1_id: StringName = eq1.id if eq1 != null else &""
 
 	var focused_btn: Button = null
-	for spell: SpellResource in book.get_all_catalogue_spells():
+	for spell_id: StringName in book.get_unlocked_ids():
+		var spell: SpellResource = book.get_spell(spell_id)
 		if spell == null:
 			continue
-		var btn: Button = _make_spell_button(spell, book.is_unlocked(spell.id), eq0_id, eq1_id)
+		var btn: Button = _make_spell_button(spell, true, eq0_id, eq1_id)
 		spell_list_container.add_child(btn)
 		var cb: Callable = _on_spell_button_pressed.bind(spell.id)
 		btn.pressed.connect(cb)
@@ -226,7 +242,7 @@ func _rebuild_spell_list(book: SpellBook) -> void:
 
 func _make_spell_button(
 	spell: SpellResource,
-	is_unlocked: bool,
+	_is_unlocked: bool,
 	eq0_id: StringName,
 	eq1_id: StringName,
 ) -> Button:
@@ -245,12 +261,10 @@ func _make_spell_button(
 		tags.append("Slot 2")
 	if spell.is_fused:
 		tags.append("Fused")
-	if not is_unlocked:
-		tags.append("Locked")
-	if spell.id == selected_spell_id:
-		tags.append("Selected")
 
-	var suffix: String = " [%s]" % ", ".join(tags) if not tags.is_empty() else ""
+	if spell.id == selected_spell_id:
+		btn.theme_type_variation = &"TabButtonActive"
+	var suffix: String = "  •  %s" % ", ".join(tags) if not tags.is_empty() else ""
 	btn.text = "%s%s" % [spell.display_name, suffix]
 	return btn
 
@@ -322,6 +336,9 @@ func _sync_display_safe_area() -> void:
 		safe_margin if is_instance_valid(safe_margin) else get_node_or_null("SafeMargin")
 		as MarginContainer
 	)
+	if _is_embedded and is_instance_valid(container):
+		SafeAreaHelpers.set_margins(container, MIN_EDGE_MARGIN, 4, MIN_EDGE_MARGIN, 4)
+		return
 	SafeAreaHelpers.sync_from_display(container, self, MIN_EDGE_MARGIN, true)
 
 

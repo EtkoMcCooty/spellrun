@@ -47,18 +47,8 @@ theme_override_constants/separation = 16
 layout_mode = 2
 size_flags_horizontal = 3
 theme_type_variation = &"HeadingLabel"
-text = "Gear Loadout & Buildcraft"
+text = "Gear"
 autowrap_mode = 3
-
-[node name="IconFrame" type="PanelContainer" parent="SafeMargin/MainLayout/HeaderCard/HeaderRow"]
-layout_mode = 2
-theme_type_variation = &"CurrencyBadge"
-
-[node name="GearIconRect" type="TextureRect" parent="SafeMargin/MainLayout/HeaderCard/HeaderRow/IconFrame"]
-custom_minimum_size = Vector2(56, 56)
-layout_mode = 2
-texture = SubResource("AtlasTexture_preview")
-stretch_mode = 5
 
 [node name="ContentColumns" type="HBoxContainer" parent="SafeMargin/MainLayout"]
 layout_mode = 2
@@ -146,11 +136,26 @@ theme_type_variation = &"ArcaneCard"
 layout_mode = 2
 theme_override_constants/separation = 10
 
-[node name="StatsHeaderLabel" type="Label" parent="SafeMargin/MainLayout/ContentColumns/StatsCard/StatsColumn"]
+[node name="StatsHeaderRow" type="HBoxContainer" parent="SafeMargin/MainLayout/ContentColumns/StatsCard/StatsColumn"]
 layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="StatsHeaderLabel" type="Label" parent="SafeMargin/MainLayout/ContentColumns/StatsCard/StatsColumn/StatsHeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
 theme_type_variation = &"SubheadingLabel"
 text = "Mage Stats"
 autowrap_mode = 3
+
+[node name="IconFrame" type="PanelContainer" parent="SafeMargin/MainLayout/ContentColumns/StatsCard/StatsColumn/StatsHeaderRow"]
+layout_mode = 2
+theme_type_variation = &"CurrencyBadge"
+
+[node name="GearIconRect" type="TextureRect" parent="SafeMargin/MainLayout/ContentColumns/StatsCard/StatsColumn/StatsHeaderRow/IconFrame"]
+custom_minimum_size = Vector2(52, 52)
+layout_mode = 2
+texture = SubResource("AtlasTexture_preview")
+stretch_mode = 5
 
 [node name="HealthStatLabel" type="Label" parent="SafeMargin/MainLayout/ContentColumns/StatsCard/StatsColumn"]
 layout_mode = 2

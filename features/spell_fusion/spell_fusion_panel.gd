@@ -18,18 +18,22 @@ var selected_spell_a: StringName = &""
 var selected_spell_b: StringName = &""
 var last_fused_spell_id: StringName = &""
 
+var _is_embedded: bool = false
 var _status_message: String = ""
 var _bound_viewport: Viewport = null
 var _recipe_bindings: Array[Dictionary] = []
 var _button_tweens: Dictionary[int, Tween] = {}
 
 @onready var safe_margin: MarginContainer = get_node("SafeMargin") as MarginContainer
+@onready var header_card: Control = get_node_or_null("SafeMargin/MainLayout/HeaderCard") as Control
 @onready var currency_label: Label = (
 	get_node("SafeMargin/MainLayout/HeaderCard/HeaderRow/CurrencyBadge/CurrencyLabel") as Label
 )
 @onready var recipe_list_container: VBoxContainer = (
 	get_node(RECIPES_COL_PATH + "RecipeScroll/RecipeListContainer") as VBoxContainer
 )
+@onready
+var discovery_hint_label: Label = get_node_or_null(RECIPES_COL_PATH + "DiscoveryHintLabel") as Label
 @onready var ingredients_label: Label = get_node(PREVIEW_COL_PATH + "IngredientsLabel") as Label
 @onready var result_name_label: Label = get_node(PREVIEW_COL_PATH + "ResultNameLabel") as Label
 @onready var result_stats_label: Label = get_node(PREVIEW_COL_PATH + "ResultStatsLabel") as Label
@@ -42,10 +46,19 @@ var equip_slot1_button: Button = get_node(PREVIEW_COL_PATH + "EquipRow/EquipSlot
 
 
 func _ready() -> void:
+	if is_instance_valid(header_card):
+		header_card.visible = not _is_embedded
 	_apply_safe_area_margins()
 	_connect_viewport_resize()
 	_connect_static_buttons()
 	_refresh_ui()
+
+
+func set_embedded_mode(embedded: bool) -> void:
+	_is_embedded = embedded
+	if is_instance_valid(header_card):
+		header_card.visible = not embedded
+	_apply_safe_area_margins()
 
 
 func _exit_tree() -> void:
@@ -182,19 +195,58 @@ func _refresh_currency_label() -> void:
 		currency_label.text = "Currency: %d" % currency_balance
 
 
+func _is_recipe_visible(recipe: FusionRecipe) -> bool:
+	if recipe == null or recipe.result_spell == null:
+		return false
+	if spell_book == null:
+		return true
+	if spell_book.is_unlocked(recipe.result_spell.id):
+		return true
+	return (
+		spell_book.is_unlocked(recipe.ingredient_a) and spell_book.is_unlocked(recipe.ingredient_b)
+	)
+
+
 func _rebuild_recipe_list() -> void:
 	_clear_recipe_buttons()
 	if not is_instance_valid(recipe_list_container) or registry == null:
 		return
+	var visible_recipes: Array[FusionRecipe] = []
+	var hidden_count: int = 0
+	var selected_still_visible: bool = false
 	for recipe: FusionRecipe in registry.get_all_recipes():
 		if recipe == null or recipe.result_spell == null:
 			continue
+		if not _is_recipe_visible(recipe):
+			hidden_count += 1
+			continue
+		visible_recipes.append(recipe)
+		if recipe.matches(selected_spell_a, selected_spell_b):
+			selected_still_visible = true
+
+	if not selected_still_visible:
+		if visible_recipes.is_empty():
+			selected_spell_a = &""
+			selected_spell_b = &""
+			last_fused_spell_id = &""
+		else:
+			var first_recipe: FusionRecipe = visible_recipes[0]
+			selected_spell_a = first_recipe.ingredient_a
+			selected_spell_b = first_recipe.ingredient_b
+			last_fused_spell_id = first_recipe.result_spell.id
+
+	for recipe: FusionRecipe in visible_recipes:
 		var btn := Button.new()
+		btn.custom_minimum_size = Vector2(48.0, 48.0)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		btn.clip_text = true
+		btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		if recipe.matches(selected_spell_a, selected_spell_b):
+			btn.theme_type_variation = &"TabButtonActive"
 		var unlocked_mark: String = ""
 		if spell_book != null and spell_book.is_unlocked(recipe.result_spell.id):
-			unlocked_mark = " [Unlocked]"
+			unlocked_mark = "  •  Unlocked"
 		btn.text = (
 			"%s (%d)%s"
 			% [
@@ -207,6 +259,13 @@ func _rebuild_recipe_list() -> void:
 		btn.pressed.connect(cb)
 		recipe_list_container.add_child(btn)
 		_recipe_bindings.append({"button": btn, "callable": cb})
+
+	if is_instance_valid(discovery_hint_label):
+		discovery_hint_label.visible = hidden_count > 0
+		if hidden_count > 0:
+			discovery_hint_label.text = (
+				"Clear Stage 1 & Stage 2 to discover %d more recipe(s)." % hidden_count
+			)
 
 
 func _clear_recipe_buttons() -> void:
@@ -305,6 +364,7 @@ func _spell_name(spell_id: StringName) -> String:
 
 func _on_recipe_button_pressed(spell_a: StringName, spell_b: StringName) -> void:
 	select_ingredients(spell_a, spell_b)
+	_rebuild_recipe_list()
 
 
 func _on_fuse_pressed() -> void:
@@ -384,6 +444,9 @@ func _cleanup_button_tweens() -> void:
 
 
 func _apply_safe_area_margins() -> void:
+	if _is_embedded and is_instance_valid(safe_margin):
+		SafeAreaHelpers.set_margins(safe_margin, MIN_EDGE_MARGIN, 4, MIN_EDGE_MARGIN, 4)
+		return
 	SafeAreaHelpers.sync_from_display(safe_margin, self, MIN_EDGE_MARGIN, true)
 
 

@@ -399,6 +399,14 @@ func _on_stage_completed(stage_id: int, rewards: Dictionary) -> void:
 			var gear_id: String = String(entry).strip_edges()
 			if not gear_id.is_empty() and not (gear_id in profile.owned_gear_ids):
 				profile.owned_gear_ids.append(gear_id)
+	var raw_spell_ids: Variant = rewards.get("spell_ids", [])
+	if raw_spell_ids is Array:
+		for entry: Variant in raw_spell_ids:
+			if not (entry is String or entry is StringName):
+				continue
+			var spell_id: String = String(entry).strip_edges()
+			if not spell_id.is_empty() and not (spell_id in profile.unlocked_spell_ids):
+				profile.unlocked_spell_ids.append(spell_id)
 
 
 func _on_save_requested() -> void:
